@@ -1,0 +1,24 @@
+[package]
+name = "search-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+unicode-normalization = "0.1"
+unicode-general-category = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+fancy-regex = "0.14"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+tracing = "0.1"
+rusqlite = { version = "0.44", features = ["bundled"] }
+dirs = "6"
+getrandom = "0.3"
+
+[dev-dependencies]
+tempfile = "3"

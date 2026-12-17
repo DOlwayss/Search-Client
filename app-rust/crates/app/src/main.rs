@@ -1,0 +1,87 @@
+// Application fenêtrée : jamais de console Windows, même en debug (les journaux vont dans un fichier).
+#![windows_subsystem = "windows"]
+
+//! Search Clients — application Windows native (Rust + GPUI).
+//!
+//! Démarrage : journaux → instance unique → dossier de données (migration au premier
+//! lancement) → état + serveur local de l'extension → fenêtre et icône de notification.
+
+mod carte_net;
+mod claude_desktop;
+mod coquille;
+mod ia;
+mod journaux;
+mod mcp_pont;
+mod ressources;
+mod systeme;
+mod theme;
+mod ui;
+
+use std::sync::Arc;
+
+pub const TITRE: &str = "Search Clients";
+
+fn main() {
+    let _journal = journaux::initialiser();
+
+    // Pont MCP pour Claude Desktop : pas de fenêtre, pas d'instance unique.
+    if std::env::args().any(|a| a == "--mcp") {
+        mcp_pont::executer();
+        return;
+    }
+
+    let Some(instance) = systeme::Instance::prendre() else {
+        // Une instance tourne déjà : on lui demande d'afficher sa fenêtre, puis on s'arrête.
+        tracing::info!("instance déjà lancée : demande d'affichage");
+        afficher_instance_existante();
+        return;
+    };
+
+    let Some(donnees) = search_core::paths::dossier_donnees() else {
+        systeme::erreur(TITRE, "Le dossier des données (%APPDATA%) est introuvable.");
+        return;
+    };
+    let rt = match tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .thread_name("search-serveur")
+        .enable_all()
+        .build()
+    {
+        Ok(rt) => Arc::new(rt),
+        Err(e) => {
+            tracing::error!("runtime Tokio : {e}");
+            systeme::erreur(TITRE, &format!("Démarrage impossible : {e}"));
+            return;
+        }
+    };
+
+    gpui_kit::application()
+        .with_assets(ressources::Ressources)
+        .run(move |cx| {
+            gpui_kit::init(cx);
+            gpui_kit::component::set_locale("fr");
+            theme::appliquer(cx);
+            coquille::ouvrir(donnees, rt, cx);
+        });
+    drop(instance);
+}
+
+/// Second lancement : trouve notre serveur sur la plage de ports et lui demande d'afficher la fenêtre.
+fn afficher_instance_existante() {
+    let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        return;
+    };
+    rt.block_on(async {
+        for port in search_server::PORTS {
+            if search_server::version_sur(port).await.as_deref() == Some(search_server::VERSION)
+                && search_server::demander_affichage(port).await
+            {
+                return;
+            }
+        }
+        tracing::warn!("instance existante introuvable sur les ports de l'extension");
+    });
+}

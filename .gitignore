@@ -1,0 +1,8 @@
+# IDE
+.idea/
+
+# Compilation Rust et installateurs générés
+app-rust/target/
+
+# Données réelles de tests de non-régression (privées)
+app-rust/crates/core/tests/golden/private/

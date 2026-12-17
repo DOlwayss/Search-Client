@@ -1,0 +1,57 @@
+[package]
+name = "search-app"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Search Clients — veille des annonces de vidéastes (Facebook, Instagram, X)"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "Search"
+path = "src/main.rs"
+
+[dependencies]
+search-core = { path = "../core" }
+search-server = { path = "../server" }
+gpui-kit = "1"
+anyhow = "1.0.105"
+async-channel = "2.5.0"
+chrono = "0.4"
+dirs = "6"
+jiff = "1.0"
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+raw-window-handle = "0.6"
+rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "time", "macros", "net"] }
+tracing = "0.1"
+thiserror = "2"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "std", "chrono"] }
+tray-icon = "0.28.0"
+ureq = "3"
+windows = { version = "0.62", features = ["Devices_Geolocation", "Foundation", "Win32_System_WinRT"] }
+windows-sys = { version = "0.61", features = [
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_Foundation",
+  "Win32_System_Threading",
+  "Win32_Security",
+  "Win32_System_Registry",
+  "Win32_Security_Cryptography",
+  "Win32_System_Memory",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+# Générateur des images des installateurs (examples/images_installateur.rs), déjà tiré par gpui.
+swash = "0.2.11"
+
+[build-dependencies]
+embed-resource = "3"
+
+[features]
+# Pilotage in-process de l'UI (clics/touches) via GPUI_KIT_DRIVER=stdin, debug uniquement.
+driver = ["gpui-kit/driver"]

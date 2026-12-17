@@ -1,0 +1,76 @@
+{
+  "manifest_version": 3,
+  "name": "Search - Envoyer",
+  "version": "3.7",
+  "description": "Scanne Facebook, Instagram, X, LinkedIn, Indeed, HelloWork, France Travail et Welcome to the Jungle pendant que tu défiles et envoie les annonces à Search en temps réel. Clic sur l'icône = ON/OFF.",
+  "permissions": [
+    "contextMenus",
+    "activeTab",
+    "scripting",
+    "notifications",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "https://www.facebook.com/*",
+    "https://m.facebook.com/*",
+    "https://www.instagram.com/*",
+    "https://x.com/*",
+    "https://twitter.com/*",
+    "https://*.linkedin.com/*",
+    "https://*.indeed.com/*",
+    "https://www.hellowork.com/*",
+    "https://*.francetravail.fr/*",
+    "https://www.welcometothejungle.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Search DÉSACTIVÉ (clic pour activer)",
+    "default_icon": {
+      "16": "off16.png",
+      "48": "off48.png",
+      "128": "off128.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+O"
+      },
+      "description": "Activer / désactiver Search"
+    },
+    "envoyer": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Envoyer la page vers Search"
+    }
+  },
+  "icons": {
+    "16": "on16.png",
+    "48": "on48.png",
+    "128": "on128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.facebook.com/*",
+        "https://m.facebook.com/*",
+        "https://www.instagram.com/*",
+        "https://x.com/*",
+        "https://twitter.com/*",
+        "https://*.linkedin.com/*",
+        "https://*.indeed.com/*",
+        "https://www.hellowork.com/*",
+        "https://*.francetravail.fr/*",
+        "https://www.welcometothejungle.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

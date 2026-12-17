@@ -1,0 +1,40 @@
+# Installateurs Windows de Search Clients : `cargo packager --release` (depuis app-rust/).
+# Images de l'installateur : `cargo run -p search-app --example images_installateur`.
+name = "search-clients"
+product-name = "Search Clients"
+version = "5.1.0"
+identifier = "fr.searchclients.app"
+publisher = "Search Clients"
+copyright = "© 2026 Search Clients"
+description = "Veille des annonces pour vidéastes (réseaux sociaux et sites d'emploi)"
+category = "Productivity"
+out-dir = "target/installateurs"
+binaries-dir = "target/release"
+before-packaging-command = "cargo build --release -p search-app"
+icons = ["crates/app/assets/search.ico"]
+formats = ["nsis", "wix"]
+
+# L'extension Chrome est livrée à côté de Search.exe (bouton « Ouvrir le dossier de l'extension »).
+resources = [{ src = "../Extension_Navigateur", target = "Extension_Navigateur" }]
+
+[[binaries]]
+path = "Search"
+main = true
+
+[nsis]
+# Installation pour l'utilisateur courant : aucun droit administrateur demandé.
+installer-mode = "currentUser"
+languages = ["French"]
+compression = "lzma"
+# Modèle de cargo-packager habillé pour Search Clients (textes, barre ambre).
+template = "packaging/nsis/installer.nsi"
+installer-icon = "crates/app/assets/search.ico"
+# Pages d'accueil et de fin (164 × 314) et en-tête des autres pages (150 × 57).
+sidebar-image = "crates/app/assets/installateur/nsis_cote.bmp"
+header-image = "crates/app/assets/installateur/nsis_entete.bmp"
+
+[wix]
+languages = ["fr-FR"]
+# Bannière des pages (493 × 58) et fond des pages d'accueil et de fin (493 × 312).
+banner-path = "crates/app/assets/installateur/msi_banniere.bmp"
+dialog-image-path = "crates/app/assets/installateur/msi_fond.bmp"
