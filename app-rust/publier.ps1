@@ -1,4 +1,4 @@
-<#
+﻿<#
   Publie une nouvelle version de Search Clients sur GitHub Releases : c'est là que le bouton
   « Mises à jour » de l'application va la chercher.
 
@@ -18,7 +18,9 @@ param(
     [string]$Cle = (Join-Path $env:USERPROFILE ".search-clients\cle-mise-a-jour.key"),
     [switch]$Brouillon
 )
-$ErrorActionPreference = 'Stop'
+# Continue : sous Windows PowerShell 5.1, la moindre sortie d'erreur d'un programme (gh, cargo)
+# deviendrait fatale avec « Stop ». Le code de retour de chaque commande est vérifié à la main.
+$ErrorActionPreference = 'Continue'
 Set-Location $PSScriptRoot
 $depot = 'DOlwayss/Search-Client'
 

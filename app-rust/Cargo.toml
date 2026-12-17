@@ -19,3 +19,6 @@ opt-level = 3
 
 [profile.dev.package."*"]
 opt-level = 2
+# Pas d'informations de débogage pour les dépendances : sinon le .pdb de l'exécutable de test
+# dépasse la limite de l'éditeur de liens MSVC (LNK1318). Nos crates gardent les leurs.
+debug = false
