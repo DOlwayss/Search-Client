@@ -278,8 +278,51 @@ pub fn commerces(lat: f64, lon: f64, rayon_km: f64, forcer: bool) -> Result<Resu
 
 // ---------- Site du commerce ----------
 
+/// Résolveur DNS qui refuse les adresses de ce PC et du réseau local (voir
+/// `carte::adresse_publique`). Il est consulté à chaque connexion, redirections comprises, et
+/// c'est l'adresse qu'il valide qui est utilisée : pas de bascule possible entre contrôle et
+/// connexion (DNS rebinding).
+#[derive(Debug, Default)]
+struct ResolveurPublic(ureq::unversioned::resolver::DefaultResolver);
+
+impl ureq::unversioned::resolver::Resolver for ResolveurPublic {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        config: &ureq::config::Config,
+        timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> Result<ureq::unversioned::resolver::ResolvedSocketAddrs, ureq::Error> {
+        let adresses = self.0.resolve(uri, config, timeout)?;
+        if adresses.iter().all(|a| carte::adresse_publique(a.ip())) {
+            Ok(adresses)
+        } else {
+            tracing::warn!(hote = ?uri.host(), "site de commerce refusé : adresse locale ou réservée");
+            Err(ureq::Error::HostNotFound)
+        }
+    }
+}
+
+/// Page d'un site de commerce (adresse venue d'OpenStreetMap) : http(s) et Internet public seulement.
 fn page(url: &str) -> Result<String, ErreurCarte> {
-    let mut rep = agent(10)
+    if !matches!(
+        url::Url::parse(url)
+            .map(|u| u.scheme().to_string())
+            .as_deref(),
+        Ok("http" | "https")
+    ) {
+        return Err(ErreurCarte::Reponse("adresse de site invalide".into()));
+    }
+    let config = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .timeout_global(Some(Duration::from_secs(10)))
+        .user_agent(AGENT)
+        .build();
+    let agent = ureq::Agent::with_parts(
+        config,
+        ureq::unversioned::transport::DefaultConnector::default(),
+        ResolveurPublic::default(),
+    );
+    let mut rep = agent
         .get(url)
         .header("accept", "text/html")
         .call()
@@ -369,6 +412,23 @@ pub fn position() -> Result<(f64, f64), ErreurCarte> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn site_local_refuse_avant_connexion() {
+        // Serveur local de Search, box, localhost : refusés par le résolveur, sans connexion.
+        for url in [
+            "http://127.0.0.1:8765/",
+            "http://localhost/",
+            "http://192.168.1.1/",
+            "file:///C:/Windows/win.ini",
+        ] {
+            let e = page(url).map(|_| ()).map_err(|e| e.to_string());
+            assert!(
+                matches!(&e, Err(m) if m.contains("host not found") || m.contains("adresse de site invalide")),
+                "{url} : {e:?}"
+            );
+        }
+    }
 
     /// Appels réels à OpenStreetMap (ville publique de test) : `cargo test -- --ignored carte_reelle --nocapture`.
     #[test]

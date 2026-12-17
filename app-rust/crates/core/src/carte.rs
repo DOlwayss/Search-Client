@@ -805,27 +805,63 @@ pub fn contacts_de_page(html: &str) -> Contacts {
 
 /// Lien vers la page « contact » du même site, s'il y en a un.
 pub fn page_contact(html: &str, base: &str) -> Option<String> {
-    let base = base.trim_end_matches('/');
-    let racine = base
-        .find("://")
-        .and_then(|p| base[p + 3..].find('/').map(|q| &base[..p + 3 + q]))
-        .unwrap_or(base);
-    let hote = racine.split("://").nth(1).unwrap_or("").to_lowercase();
+    let base = url::Url::parse(base).ok()?;
+    let hote = sans_www(base.host_str()?);
     liens(html).into_iter().find_map(|l| {
-        let bas = l.to_lowercase();
-        if !bas.contains("contact") || bas.starts_with("mailto:") || bas.starts_with("tel:") {
+        let l = l.trim();
+        if !l.to_lowercase().contains("contact") || l.starts_with('#') {
             return None;
         }
-        if bas.starts_with("http://") || bas.starts_with("https://") {
-            bas.contains(&hote).then_some(l)
-        } else if l.starts_with('/') {
-            Some(format!("{racine}{l}"))
-        } else if !l.contains(':') && !l.starts_with('#') {
-            Some(format!("{base}/{l}"))
-        } else {
-            None
-        }
+        // Lien résolu comme le ferait un navigateur, puis hôte comparé exactement : même site
+        // (www. ignoré) ou sous-domaine de celui-ci, jamais « contient le nom ».
+        let u = base.join(l).ok()?;
+        let h = sans_www(u.host_str()?);
+        let meme_site = h == hote || h.ends_with(&format!(".{hote}"));
+        (matches!(u.scheme(), "http" | "https") && meme_site).then(|| u.to_string())
     })
+}
+
+fn sans_www(hote: &str) -> String {
+    let h = hote.to_lowercase();
+    h.strip_prefix("www.")
+        .map_or_else(|| h.clone(), str::to_string)
+}
+
+/// Adresse joignable sur Internet : ni ce PC, ni le réseau local, ni une plage réservée.
+/// Les sites des commerces viennent d'OpenStreetMap (données modifiables par tous) : Search ne
+/// doit pas pouvoir être amené à interroger son propre serveur local ou la box de l'utilisateur.
+pub fn adresse_publique(ip: std::net::IpAddr) -> bool {
+    use std::net::IpAddr;
+    match ip {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            !(v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+                || v4.is_documentation()
+                || v4.is_multicast()
+                || o[0] == 0
+                || o[0] >= 240
+                || (o[0] == 100 && (o[1] & 0xc0) == 64) // 100.64.0.0/10 (CGNAT)
+                || (o[0] == 192 && o[1] == 0 && o[2] == 0)
+                || (o[0] == 198 && (o[1] & 0xfe) == 18)) // 198.18.0.0/15 (tests)
+        }
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return adresse_publique(IpAddr::V4(v4));
+            }
+            let s = v6.segments();
+            !(v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || (s[0] & 0xfe00) == 0xfc00 // fc00::/7 (réseau local)
+                || (s[0] & 0xffc0) == 0xfe80 // fe80::/10 (lien local)
+                || (s[0] == 0x2001 && s[1] == 0x0db8) // documentation
+                || (s[0] == 0x0064 && s[1] == 0xff9b)) // NAT64 : peut viser une adresse locale
+        }
+    }
 }
 
 /// Fusionne les contacts d'OpenStreetMap et ceux trouvés sur le site (sans doublon).
@@ -981,5 +1017,47 @@ mod tests {
             vec![l("Lun, Mer, Ven", "10:00–12:00")]
         );
         assert!(horaires_lisibles(" ; ").is_empty());
+    }
+
+    #[test]
+    fn page_contact_et_adresses_limitees_au_site_public() {
+        let base = "https://garage-martin.fr/";
+        let un = |href: &str| page_contact(&format!(r#"<a href="{href}">x</a>"#), base);
+        // Même site, www. ou sous-domaine : accepté.
+        assert_eq!(
+            un("https://www.garage-martin.fr/contact"),
+            Some("https://www.garage-martin.fr/contact".into())
+        );
+        assert_eq!(
+            un("contact.html"),
+            Some("https://garage-martin.fr/contact.html".into())
+        );
+        // Nom du site seulement « contenu » dans un autre hôte : refusé.
+        assert_eq!(un("http://garage-martin.fr.attaque.net/contact"), None);
+        assert_eq!(un("http://127.0.0.1:8765/contact?garage-martin.fr"), None);
+        assert_eq!(un("http://garage-martin.fr@127.0.0.1/contact"), None);
+        assert_eq!(un("javascript:contact()"), None);
+        assert_eq!(un("#contact"), None);
+
+        let ip = |s: &str| s.parse::<std::net::IpAddr>().map(adresse_publique);
+        for local in [
+            "127.0.0.1",
+            "10.1.2.3",
+            "192.168.1.1",
+            "172.16.0.1",
+            "169.254.169.254",
+            "100.64.0.1",
+            "0.0.0.0",
+            "::1",
+            "fd00::1",
+            "fe80::1",
+            "::ffff:127.0.0.1",
+            "64:ff9b::a00:1",
+        ] {
+            assert_eq!(ip(local), Ok(false), "{local}");
+        }
+        for public in ["151.101.1.69", "2a00:1450:4007:80e::200e"] {
+            assert_eq!(ip(public), Ok(true), "{public}");
+        }
     }
 }

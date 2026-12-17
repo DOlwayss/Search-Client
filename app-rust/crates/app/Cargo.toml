@@ -28,6 +28,7 @@ rodio = { version = "0.23.0", default-features = false, features = ["playback"] 
 serde_json = { version = "1", features = ["preserve_order"] }
 tokio = { version = "1.54.2", features = ["rt-multi-thread", "time", "macros", "net"] }
 tracing = "0.1"
+url = "2"
 thiserror = "2"
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "std", "chrono"] }

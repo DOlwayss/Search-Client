@@ -7203,6 +7203,7 @@ dependencies = [
  "tracing-subscriber",
  "tray-icon",
  "ureq",
+ "url",
  "windows 0.62.2",
  "windows-sys 0.61.2",
 ]
@@ -7223,6 +7224,7 @@ dependencies = [
  "tracing",
  "unicode-general-category",
  "unicode-normalization",
+ "url",
 ]
 
 [[package]]
