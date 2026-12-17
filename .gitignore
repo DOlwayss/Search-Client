@@ -4,5 +4,5 @@
 # Compilation Rust et installateurs générés
 app-rust/target/
 
-# Données réelles de tests de non-régression (privées)
-app-rust/crates/core/tests/golden/private/
+# Clés de signature : ne jamais les versionner (voir docs/INSTALLATION.md)
+*.key

@@ -46,7 +46,7 @@
 « Enlève le son quand il se lance ». Comme dans l'app Python (`interface.html:207`), le bip (880 Hz, 0,18 s, volume 0,08) ne joue que : à l'arrivée de nouvelles annonces **après** le premier chargement de la liste, si `son` n'est pas `false` ; et quand on réactive la cloche. Jamais au démarrage, à l'ouverture de la fenêtre ni à la restauration depuis la zone de notification.
 
 ## ADR-005 — Spike GPUI : GO (2026-12-16)
-Les 12 points du spike (`crates/app/examples/spike.rs`) fonctionnent sous Windows 11 avec gpui-kit 1.0 : fenêtre 1240×800 sombre, onglets, table virtualisée 300 lignes avec un Select qui **reste ouvert** pendant les mises à jour toutes les 2 s, Input/Textarea avec accents et `€`, Popover vers le haut, modale fermée par Échap, DatePicker, presse-papiers, icône de notification (tray-icon 0.28 + muda), bip rodio, pont Tokio → UI (async-channel), halo animé.
+Les 12 points du spike (`crates/app/examples/spike.rs`, supprimé le 2026-12-18 une fois la migration terminée ; il reste dans l historique git) fonctionnaient sous Windows 11 avec gpui-kit 1.0 : fenêtre 1240×800 sombre, onglets, table virtualisée 300 lignes avec un Select qui **reste ouvert** pendant les mises à jour toutes les 2 s, Input/Textarea avec accents et `€`, Popover vers le haut, modale fermée par Échap, DatePicker, presse-papiers, icône de notification (tray-icon 0.28 + muda), bip rodio, pont Tokio → UI (async-channel), halo animé.
 
 Contournements retenus :
 - **Masquer la fenêtre** (D2) : GPUI n'offre pas `hide` sous Windows → `on_window_should_close` renvoie `false` puis `ShowWindow(SW_HIDE)` sur le HWND (raw-window-handle + windows-sys).

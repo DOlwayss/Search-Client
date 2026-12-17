@@ -214,3 +214,9 @@ Décisions utilisateur : OpenStreetMap ; lecture du site du commerce pour les co
 - [x] Fenêtre « Mises à jour » (`ui/mise_a_jour.rs`) + bouton dans la barre latérale (icône téléchargement). États : recherche, à jour, nouvelle version avec ses nouveautés, téléchargement avec progression, installation, erreur avec « Réessayer ».
 - [x] Clé de signature générée hors du dépôt (`%USERPROFILE%\.search-clients\cle-mise-a-jour.key`) ; clé publique dans `maj.rs`.
 - [x] `app-rust/publier.ps1` : tests, installateurs signés, `latest.json`, Release GitHub. Documenté dans `docs/INSTALLATION.md`.
+
+## P. Rangement du projet et écran de lancement (2026-12-18)
+- [x] Supprimé `crates/app/examples/spike.rs` (spike jetable de la phase 2, chemin écrit en dur ; reste dans l'historique git).
+- [x] `.gitignore` unique à la racine (celui d'`app-rust` fusionné ; ajout de `*.key` pour ne jamais versionner une clé de signature).
+- [x] `README.md` à la racine : présentation, structure, commandes, publication.
+- [x] Écran de lancement (1,1 s) à chaque ouverture de Search : logo, « Search Clients », barre de progression, « Ouverture de ta base… », « Chargement de tes annonces… », fondu. Même mécanisme que l'écran après la création du profil (`Transition::Profil` / `Transition::Demarrage`). Vérifié au pilote. Ajout (absent de l'ancienne version Python).

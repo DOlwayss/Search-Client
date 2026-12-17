@@ -346,7 +346,7 @@ impl ProfilVue {
                     // Premier lancement : on enchaîne sur l'installation de l'extension.
                     _ if premier => {
                         r.ouvrir_extension(window, cx);
-                        r.lancer_transition(cx);
+                        r.lancer_transition(super::Transition::Profil, cx);
                     }
                     Some((id, liste)) => r.ouvrir_fiche(id, liste, window, cx),
                     None => r.fermer_sans_question(window, cx),

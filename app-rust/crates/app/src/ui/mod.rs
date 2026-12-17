@@ -53,9 +53,23 @@ pub type StatutSelect = SelectState<Vec<&'static str>>;
 
 /// Durée du flash vert d'une nouvelle annonce.
 pub const FLASH: Duration = Duration::from_secs(5);
+/// Écran de chargement : après la création du profil (premier lancement), puis à chaque lancement.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Transition {
+    Profil,
+    Demarrage,
+}
+
+impl Transition {
+    fn duree(self) -> Duration {
+        match self {
+            Transition::Profil => Duration::from_millis(1600),
+            Transition::Demarrage => Duration::from_millis(1100),
+        }
+    }
+}
+
 /// Rafraîchissement de la pastille de l'extension (`setInterval(etat, 2000)`).
-/// Écran de chargement entre la création du profil et l'application (premier lancement).
-const DUREE_TRANSITION: Duration = Duration::from_millis(1600);
 const TIC_ETAT: Duration = Duration::from_secs(2);
 /// Nouveau rendu des « il y a … » (`setInterval(table, 60000)`).
 const TIC_AGE: Duration = Duration::from_secs(60);
@@ -201,8 +215,8 @@ pub struct Racine {
     pub epingle_bascule: u64,
     /// Mon profil fermé sans enregistrer : le brouillon est gardé jusqu'à la fermeture de l'app.
     brouillon_profil: Option<Entity<profil::ProfilVue>>,
-    /// Début de l'écran de transition affiché après la création du profil (premier lancement).
-    transition: Option<Instant>,
+    /// Écran de chargement en cours (début, variante).
+    transition: Option<(Instant, Transition)>,
     /// Onglet Carte, créé à la première ouverture et gardé toute la session.
     carte: Option<Entity<carte::CarteVue>>,
     /// Tailles des fenêtres choisies à la souris, redimensionnement en cours, bornes affichées.
@@ -752,15 +766,22 @@ impl Racine {
         self.fenetre = Some(f);
     }
 
-    /// Profil du premier lancement validé : court écran de chargement, puis l'application.
-    pub fn lancer_transition(&mut self, cx: &mut Context<Self>) {
-        self.transition = Some(Instant::now());
+    /// Court écran de chargement, puis l'application : après la création du profil du premier
+    /// lancement, ou à chaque ouverture de Search. Les données se chargent pendant ce temps.
+    pub fn lancer_transition(&mut self, genre: Transition, cx: &mut Context<Self>) {
+        self.transition = Some((Instant::now(), genre));
         cx.notify();
     }
 
-    /// Écran de transition : logo, bienvenue, barre de progression, puis fondu.
+    /// Écran de transition : logo, titre, barre de progression, puis fondu.
     /// `p` : avancement de 0 à 1.
-    fn render_transition(&self, p: f32, fond_anime: bool, window: &mut Window) -> AnyElement {
+    fn render_transition(
+        &self,
+        genre: Transition,
+        p: f32,
+        fond_anime: bool,
+        window: &mut Window,
+    ) -> AnyElement {
         // Départ rapide puis ralenti (ease-out), et fondu sur la fin.
         let barre = 1.0 - (1.0 - (p / 0.85).min(1.0)).powi(3);
         let opacite = if p > 0.85 {
@@ -768,24 +789,38 @@ impl Racine {
         } else {
             (p / 0.12).min(1.0)
         };
-        let etape = if p < 0.35 {
-            "Profil enregistré ✓"
-        } else if p < 0.7 {
-            "Préparation de tes annonces et de la Carte…"
-        } else {
-            "C'est prêt !"
+        let etapes = match genre {
+            Transition::Profil => [
+                "Profil enregistré ✓",
+                "Préparation de tes annonces et de la Carte…",
+                "C'est prêt !",
+            ],
+            Transition::Demarrage => [
+                "Ouverture de ta base…",
+                "Chargement de tes annonces…",
+                "C'est prêt !",
+            ],
         };
-        let nom = self
+        let etape = if p < 0.35 {
+            etapes[0]
+        } else if p < 0.7 {
+            etapes[1]
+        } else {
+            etapes[2]
+        };
+        let prenom = self
             .config
             .moi()
             .get("nom")
             .and_then(Value::as_str)
             .map(str::trim)
             .filter(|n| !n.is_empty())
-            .map_or_else(
-                || "Bienvenue !".to_string(),
-                |n| format!("Bienvenue, {n} !"),
-            );
+            .map(str::to_string);
+        let nom = match (genre, prenom) {
+            (Transition::Profil, Some(n)) => format!("Bienvenue, {n} !"),
+            (Transition::Profil, None) => "Bienvenue !".to_string(),
+            (Transition::Demarrage, _) => "Search Clients".to_string(),
+        };
         let pulse = 1.0 + 0.04 * (p * std::f32::consts::TAU * 1.5).sin();
         div()
             .relative()
@@ -1055,11 +1090,11 @@ impl Racine {
 impl Render for Racine {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let fond_anime = self.fond_anime();
-        if let Some(t0) = self.transition {
-            let p = t0.elapsed().as_secs_f32() / DUREE_TRANSITION.as_secs_f32();
+        if let Some((t0, genre)) = self.transition {
+            let p = t0.elapsed().as_secs_f32() / genre.duree().as_secs_f32();
             if p < 1.0 {
                 window.request_animation_frame();
-                return self.render_transition(p, fond_anime, window);
+                return self.render_transition(genre, p, fond_anime, window);
             }
             self.transition = None;
         }

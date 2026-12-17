@@ -15,7 +15,7 @@ use search_server::{Demarrage, Occupant, Serveur};
 
 use crate::systeme;
 use crate::ui::assistant::Assistant;
-use crate::ui::Racine;
+use crate::ui::{Racine, Transition};
 use crate::TITRE;
 
 /// Fréquence de la vérification d'inactivité quand la fenêtre est masquée.
@@ -254,6 +254,9 @@ impl Coquille {
             racine.update(cx, |r, cx| r.ouvrir_premier_profil(window, cx));
         } else if self.premier_lancement {
             racine.update(cx, |r, cx| r.ouvrir_extension(window, cx));
+        } else {
+            // Ouverture habituelle : court écran de lancement pendant le chargement des données.
+            racine.update(cx, |r, cx| r.lancer_transition(Transition::Demarrage, cx));
         }
         Ok(Some(Ecran::Principal(racine)))
     }
