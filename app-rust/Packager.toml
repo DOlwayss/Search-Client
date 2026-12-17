@@ -2,7 +2,7 @@
 # Images de l'installateur : `cargo run -p search-app --example images_installateur`.
 name = "search-clients"
 product-name = "Search Clients"
-version = "5.1.0"
+version = "5.1.1"
 identifier = "fr.searchclients.app"
 publisher = "Search Clients"
 copyright = "© 2026 Search Clients"
