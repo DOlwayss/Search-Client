@@ -852,14 +852,12 @@ pub fn adresse_publique(ip: std::net::IpAddr) -> bool {
             if let Some(v4) = v6.to_ipv4_mapped() {
                 return adresse_publique(IpAddr::V4(v4));
             }
+            // Liste blanche : unicast global 2000::/3 seulement, moins les formes qui transportent
+            // une adresse IPv4 (6to4 2002::/16, Teredo 2001::/32) et la documentation.
             let s = v6.segments();
-            !(v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                || (s[0] & 0xfe00) == 0xfc00 // fc00::/7 (réseau local)
-                || (s[0] & 0xffc0) == 0xfe80 // fe80::/10 (lien local)
-                || (s[0] == 0x2001 && s[1] == 0x0db8) // documentation
-                || (s[0] == 0x0064 && s[1] == 0xff9b)) // NAT64 : peut viser une adresse locale
+            (s[0] & 0xe000) == 0x2000
+                && s[0] != 0x2002
+                && !(s[0] == 0x2001 && (s[1] == 0 || s[1] == 0x0db8))
         }
     }
 }
@@ -1053,6 +1051,10 @@ mod tests {
             "fe80::1",
             "::ffff:127.0.0.1",
             "64:ff9b::a00:1",
+            "::127.0.0.1",
+            "2002:7f00:1::1",
+            "2001:0:4136:e378::1",
+            "fec0::1",
         ] {
             assert_eq!(ip(local), Ok(false), "{local}");
         }

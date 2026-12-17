@@ -316,6 +316,8 @@ fn page(url: &str) -> Result<String, ErreurCarte> {
         .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(10)))
         .user_agent(AGENT)
+        // Pas de proxy : le résolveur doit contrôler l'adresse du site lui-même, pas celle du proxy.
+        .proxy(None)
         .build();
     let agent = ureq::Agent::with_parts(
         config,
