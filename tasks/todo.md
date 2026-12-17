@@ -208,3 +208,9 @@ Décisions utilisateur : OpenStreetMap ; lecture du site du commerce pour les co
 - [x] Recherche de l'ancienne version : ~30 s → 2 s. Mesure : tous les lieux en ≤ 0,13 s sauf le disque externe H: (21 s). Cause : lieux parcourus l'un après l'autre et limite vérifiée seulement entre deux dossiers. Correction : lieux en parallèle (fils séparés, ordre de priorité conservé), une seule lecture par dossier, limite 2 s. Test de priorité ajouté.
 - [x] Écran de chargement après « Créer mon profil » (1,6 s) : logo, « Bienvenue, <nom> ! », barre de progression, étapes, fondu ; puis l application et la fenêtre Extension. Vérifié au pilote (captures à 0,25 s, 0,95 s, 2,5 s).
 - [x] Installateur habillé blanc + ambre (pages natives) : modèle `app-rust/packaging/nsis/installer.nsi` (copie du modèle cargo-packager 0.11.8 + bloc « Search Clients ») ; textes d accueil, dossier, fin et désinstallation propres à l application ; barre de progression ambre ; « Search Clients 5.1.0 · © 2026 » en pied ; confirmation avant d annuler ; images claires (panneau crème, pastille blanche cerclée d ambre). Le thème sombre a été essayé puis retiré à la demande de l utilisateur.
+
+## O. Mises à jour depuis l'application (2026-12-18) — ajout, demandé par l'utilisateur
+- [x] `cargo-packager-updater` 0.2.3 : `crates/app/src/maj.rs` (vérification, téléchargement, signature minisign, installation NSIS passive /P /R avec relance).
+- [x] Fenêtre « Mises à jour » (`ui/mise_a_jour.rs`) + bouton dans la barre latérale (icône téléchargement). États : recherche, à jour, nouvelle version avec ses nouveautés, téléchargement avec progression, installation, erreur avec « Réessayer ».
+- [x] Clé de signature générée hors du dépôt (`%USERPROFILE%\.search-clients\cle-mise-a-jour.key`) ; clé publique dans `maj.rs`.
+- [x] `app-rust/publier.ps1` : tests, installateurs signés, `latest.json`, Release GitHub. Documenté dans `docs/INSTALLATION.md`.

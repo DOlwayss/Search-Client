@@ -11,6 +11,7 @@ mod claude_desktop;
 mod coquille;
 mod ia;
 mod journaux;
+mod maj;
 mod mcp_pont;
 mod ressources;
 mod systeme;

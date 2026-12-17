@@ -34,3 +34,25 @@ Depuis `app-rust\` : `cargo test --workspace`, `cargo clippy --workspace --all-t
 - Les commerces proches sont regroupés en bulles avec leur nombre : clique une bulle pour zoomer, puis un marqueur pour ouvrir sa fiche.
 - **Mettre en favori** (dans la fiche) ajoute le commerce à la liste des **Annonces**, réseau « Carte » ; « Retirer des favoris » l'enlève.
 - Aux heures chargées, les serveurs publics d'OpenStreetMap peuvent mettre jusqu'à 2 minutes ; chaque recherche est gardée 7 jours sur le PC.
+
+## Mises à jour (bouton « Mises à jour » de la barre latérale)
+- **Dans l'application :** le bouton cherche la dernière version publiée sur GitHub
+  (`https://github.com/DOlwayss/Search-Client/releases/latest/download/latest.json`). S'il y en a
+  une plus récente, il affiche ses nouveautés. « Installer et redémarrer » télécharge
+  l'installateur, **vérifie sa signature**, puis lance l'installation en mode passif (barre de
+  progression seule). Search se ferme puis se rouvre. Les données (`%APPDATA%\SearchClients`)
+  ne sont pas touchées.
+- **Signature :** chaque installateur est signé avec la clé privée
+  `%USERPROFILE%\.search-clients\cle-mise-a-jour.key`, qui reste **hors du dépôt**.
+  L'application refuse toute mise à jour dont la signature ne correspond pas à sa clé publique
+  (`crates/app/src/maj.rs`). **À sauvegarder :** si cette clé est perdue, les installations
+  existantes ne pourront plus recevoir de mise à jour. Il faudra alors réinstaller à la main une
+  version qui contient une nouvelle clé.
+- **Publier une version :**
+  1. Augmente la version dans `app-rust/Cargo.toml` (`[workspace.package] version`) et dans
+     `app-rust/Packager.toml`.
+  2. Commite et pousse.
+  3. Depuis `app-rust`, lance `.\publier.ps1 -Notes "Ce qui change"`.
+  Le script lance les tests, construit les installateurs signés, écrit `latest.json`, puis
+  crée la Release GitHub `vX.Y.Z` avec le `.exe`, le `.msi` et `latest.json`. Ajoute
+  `-Brouillon` pour relire la Release sur GitHub avant de la publier.

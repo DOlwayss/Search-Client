@@ -84,3 +84,7 @@
 - Recharger une extension ne remplace pas le script des onglets ouverts, et tout ce qu'il a écrit dans le DOM (étiquettes, `data-*`) reste et peut bloquer la nouvelle version.
 - Règle : toute marque DOM de l'extension doit pouvoir être reprise par une nouvelle instance ; injecter la nouvelle version dans les onglets ouverts à la mise à jour ; afficher dans l'app la version d'extension connectée et prévenir si elle est périmée.
 - Avant de répondre « recharge », vérifier ce qui tourne réellement (processus, version, base) plutôt que supposer.
+
+## 25. Un test négatif doit prouver que l'entrée est vraiment fausse (2026-12-18)
+- Le test « signature corrompue refusée » a d'abord échoué. Ce n'était pas une faille : ma « corruption » ne changeait rien (expression régulière qui ne trouvait rien, fichier identique au bon).
+- Règle : avant d'interpréter un test négatif, vérifier que l'entrée piégée diffère réellement de la bonne (empreinte, longueur, diff). Avant de conclure à une faille, vérifier le banc d'essai.

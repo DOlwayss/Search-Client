@@ -14,6 +14,7 @@ pub mod fond;
 pub mod ia_boutons;
 pub mod ia_vue;
 pub mod menus;
+pub mod mise_a_jour;
 pub mod onglets;
 pub mod profil;
 pub mod sauvegarde;
@@ -120,6 +121,7 @@ pub enum Fenetre {
     Ajout(Entity<ajout::AjoutVue>),
     Extension(Entity<extension::ExtensionVue>),
     Ia(Entity<ia_vue::IaVue>),
+    MiseAJour(Entity<mise_a_jour::MiseAJourVue>),
 }
 
 impl Fenetre {
@@ -131,6 +133,7 @@ impl Fenetre {
             Fenetre::Ajout(v) => v.clone().into(),
             Fenetre::Extension(v) => v.clone().into(),
             Fenetre::Ia(v) => v.clone().into(),
+            Fenetre::MiseAJour(v) => v.clone().into(),
         }
     }
 
@@ -147,6 +150,7 @@ impl Fenetre {
             Fenetre::Ajout(_) => "ajout",
             Fenetre::Extension(_) => "extension",
             Fenetre::Ia(_) => "ia",
+            Fenetre::MiseAJour(_) => "mise_a_jour",
         }
     }
 }
@@ -859,6 +863,13 @@ impl Racine {
         let port = self.port;
         let v = cx.new(|cx| ia_vue::IaVue::new(dossier, port, racine, window, cx));
         self.poser_fenetre(Fenetre::Ia(v), cx);
+        cx.notify();
+    }
+
+    pub fn ouvrir_mise_a_jour(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        let racine = cx.entity().downgrade();
+        let v = cx.new(|cx| mise_a_jour::MiseAJourVue::new(racine, cx));
+        self.poser_fenetre(Fenetre::MiseAJour(v), cx);
         cx.notify();
     }
 

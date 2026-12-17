@@ -443,6 +443,20 @@ impl Racine {
                     this.replier_laterale();
                     this.ouvrir_sauvegarde(None, window, cx)
                 })),
+            )
+            .child(
+                entree_nav(
+                    "nav-mise-a-jour",
+                    "icons/s-download.svg",
+                    "Mises à jour",
+                    false,
+                    None,
+                    ouverte,
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.replier_laterale();
+                    this.ouvrir_mise_a_jour(window, cx)
+                })),
             );
         let bascule = self.laterale_bascule;
         let largeur = |p: f32| px(LATERALE + (LATERALE_OUVERTE - LATERALE) * p);
