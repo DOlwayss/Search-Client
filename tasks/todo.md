@@ -220,3 +220,4 @@ Décisions utilisateur : OpenStreetMap ; lecture du site du commerce pour les co
 - [x] `.gitignore` unique à la racine (celui d'`app-rust` fusionné ; ajout de `*.key` pour ne jamais versionner une clé de signature).
 - [x] `README.md` à la racine : présentation, structure, commandes, publication.
 - [x] Écran de lancement (1,1 s) à chaque ouverture de Search : logo, « Search Clients », barre de progression, « Ouverture de ta base… », « Chargement de tes annonces… », fondu. Même mécanisme que l'écran après la création du profil (`Transition::Profil` / `Transition::Demarrage`). Vérifié au pilote. Ajout (absent de l'ancienne version Python).
+- [x] Version 5.1.1 publiée (Release GitHub v5.1.1, `publier.ps1`) ; mise à jour 5.1.0 → 5.1.1 depuis le bouton « Mises à jour » **validée par l'utilisateur** sur son PC (2026-12-18).
