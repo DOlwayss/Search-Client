@@ -1,4 +1,5 @@
-//! Mon profil : identité, modèle et portfolio par type de vidéo, réglages, « Vider la liste ».
+//! Mon profil : type de vidéo en tête (compétences, projets, liens et modèle propres à chaque
+//! type), identité, zone de la Carte, réglages, « Vider la liste ».
 
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
@@ -11,11 +12,9 @@ use search_core::services::photo;
 use serde_json::{json, Map, Value};
 
 use super::commun::{self, bouton, etiquette, parse_float_js, parse_int_js, Genre};
-use super::ia_boutons::{self, EtatIa};
 use super::Racine;
-use crate::ia;
 
-const CHAMPS: [(&str, &str, &str, usize); 5] = [
+const CHAMPS: [(&str, &str, &str, usize); 2] = [
     (
         "nom",
         "Ton nom (ou nom de ta structure)",
@@ -23,25 +22,34 @@ const CHAMPS: [(&str, &str, &str, usize); 5] = [
         0,
     ),
     ("metier", "Ce que tu fais", "Ex. : vidéaste et monteur", 0),
+];
+
+/// Champs propres à chaque type de vidéo (`moi.competences_types`, `moi.portfolios`,
+/// `moi.liens_types`) ; un type pas encore réglé reprend le texte général de `moi`.
+const PAR_TYPE: [(&str, &str, &str); 3] = [
     (
         "competences",
         "Compétences",
         "Ex. : montage Premiere Pro, étalonnage, prises de vue drone, captation mariage…",
-        3,
     ),
     (
         "projets",
-        "Mes projets par défaut (une ligne : Titre | lien)",
+        "Mes projets (une ligne : Titre | lien)",
         "Clip « Nom » | https://youtube.com/...\nFilm de mariage | https://...",
-        3,
     ),
     (
         "liens",
         "Mes liens (une ligne : Nom | lien)",
         "Portfolio | https://...\nInstagram | https://...",
-        3,
     ),
 ];
+
+/// Un champ propre au type : sa zone de texte et les valeurs enregistrées par type.
+struct ParType {
+    cle: &'static str,
+    champ: Entity<TextareaState>,
+    valeurs: Map<String, Value>,
+}
 
 enum Champ {
     Ligne(Entity<InputState>),
@@ -75,9 +83,8 @@ pub struct ProfilVue {
     type_: Entity<SelectState<Vec<SharedString>>>,
     cur: String,
     modele: Entity<TextareaState>,
-    portfolio: Entity<TextareaState>,
     modeles: Map<String, Value>,
-    ports: Map<String, Value>,
+    par_type: Vec<ParType>,
     taux: Entity<InputState>,
     relance: Entity<InputState>,
     minutes: Entity<InputState>,
@@ -91,7 +98,6 @@ pub struct ProfilVue {
     dossier: std::path::PathBuf,
     photo: String,
     erreur_photo: Option<SharedString>,
-    ia: EtatIa,
     initial: Vec<String>,
     _abonnements: Vec<Subscription>,
 }
@@ -118,7 +124,6 @@ impl ProfilVue {
     ) -> Self {
         let moi = config.moi();
         let modeles = objet(moi.get("modeles"));
-        let ports = objet(moi.get("portfolios"));
         let types = config.textes("types");
         let cur = types.first().cloned().unwrap_or_default();
 
@@ -146,11 +151,16 @@ impl ProfilVue {
         let items: Vec<SharedString> = types.iter().cloned().map(Into::into).collect();
         let type_ = cx.new(|cx| SelectState::new(items, Some(IndexPath::new(0)), window, cx));
         let modele = cx.new(|cx| TextareaState::new(window, cx).rows(9));
-        let portfolio = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(3)
-                .placeholder("Film de mariage Arcachon | https://...")
-        });
+        let par_type = PAR_TYPE
+            .iter()
+            .map(|(cle, _, ph)| ParType {
+                cle,
+                champ: cx.new(|cx| TextareaState::new(window, cx).rows(3).placeholder(*ph)),
+                valeurs: messages::objet_par_type(cle)
+                    .map(|o| objet(moi.get(o)))
+                    .unwrap_or_default(),
+            })
+            .collect();
         let nombre = |v: String, window: &mut Window, cx: &mut Context<Self>| {
             cx.new(|cx| InputState::new(window, cx).default_value(v))
         };
@@ -198,9 +208,8 @@ impl ProfilVue {
             type_,
             cur,
             modele,
-            portfolio,
             modeles,
-            ports,
+            par_type,
             taux,
             relance,
             minutes,
@@ -212,7 +221,6 @@ impl ProfilVue {
             photo: texte(&moi_photo, "photo"),
             dossier,
             erreur_photo: None,
-            ia: EtatIa::default(),
             initial: Vec::new(),
             _abonnements: abonnements,
         };
@@ -229,19 +237,25 @@ impl ProfilVue {
         }
     }
 
-    /// `charge()` : modèle et portfolio du type courant.
+    /// `charge()` : modèle, compétences, projets et liens du type courant.
     fn charger(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let m = match self.modeles.get(&self.cur).and_then(Value::as_str) {
             Some(m) if !m.is_empty() => m.to_string(),
             _ => self.modele_de_base(),
         };
-        let p = texte(&self.ports, &self.cur);
         self.modele.update(cx, |s, cx| s.set_value(m, window, cx));
-        self.portfolio
-            .update(cx, |s, cx| s.set_value(p, window, cx));
+        for p in &self.par_type {
+            let v = match p.valeurs.get(&self.cur).and_then(Value::as_str) {
+                Some(v) => v.to_string(),
+                None => texte(&self.moi, p.cle),
+            };
+            p.champ.update(cx, |s, cx| s.set_value(v, window, cx));
+        }
     }
 
-    /// `garde()` : retient le modèle et le portfolio du type courant s'ils diffèrent du défaut.
+    /// `garde()` : retient le modèle du type courant s'il diffère du défaut, et ses compétences,
+    /// projets et liens dès qu'ils diffèrent du texte général (ou qu'il a déjà les siens) :
+    /// modifier un type ne change jamais les autres.
     fn garder(&mut self, cx: &App) {
         let t = self.modele.read(cx).value().to_string();
         if messages::doit_enregistrer_modele(&self.moi, &self.cur, &t) {
@@ -249,11 +263,13 @@ impl ProfilVue {
         } else {
             self.modeles.remove(&self.cur);
         }
-        let p = self.portfolio.read(cx).value().to_string();
-        if p.trim().is_empty() {
-            self.ports.remove(&self.cur);
-        } else {
-            self.ports.insert(self.cur.clone(), json!(p));
+        let moi = &self.moi;
+        let cur = &self.cur;
+        for p in &mut self.par_type {
+            let v = p.champ.read(cx).value().to_string();
+            if p.valeurs.contains_key(cur) || v != texte(moi, p.cle) {
+                p.valeurs.insert(cur.clone(), json!(v));
+            }
         }
     }
 
@@ -266,9 +282,11 @@ impl ProfilVue {
             v.push(e.read(cx).value().to_string());
         }
         v.push(self.modele.read(cx).value().to_string());
-        v.push(self.portfolio.read(cx).value().to_string());
         v.push(Value::Object(self.modeles.clone()).to_string());
-        v.push(Value::Object(self.ports.clone()).to_string());
+        for p in &self.par_type {
+            v.push(p.champ.read(cx).value().to_string());
+            v.push(Value::Object(p.valeurs.clone()).to_string());
+        }
         v.push(self.photo.clone());
         v
     }
@@ -296,7 +314,11 @@ impl ProfilVue {
             moi.insert((*k).into(), json!(champ.valeur(cx)));
         }
         moi.insert("modeles".into(), Value::Object(self.modeles.clone()));
-        moi.insert("portfolios".into(), Value::Object(self.ports.clone()));
+        for p in &self.par_type {
+            if let Some(o) = messages::objet_par_type(p.cle) {
+                moi.insert(o.into(), Value::Object(p.valeurs.clone()));
+            }
+        }
         moi.insert("ville".into(), json!(self.ville.read(cx).value().trim()));
         moi.insert(
             "code_postal".into(),
@@ -367,10 +389,25 @@ impl Render for ProfilVue {
             div().child(etiquette(lab)).child(Input::new(e))
         };
         let _ = &self.types;
+        let par_type: Vec<AnyElement> = PAR_TYPE
+            .iter()
+            .zip(&self.par_type)
+            .flat_map(|((_, lab, _), p)| {
+                [
+                    etiquette(format!("{lab} — {}", self.cur)).into_any_element(),
+                    Textarea::new(&p.champ).into_any_element(),
+                ]
+            })
+            .collect();
         div()
             .child(self.render_entete())
-            .child(self.render_photo(cx))
+            // Le type en tête : tout ce qui lui est propre se règle en dessous.
+            .child(etiquette("Type de vidéo"))
+            .child(div().w(px(260.)).child(Select::new(&self.type_)))
+            .child(commun::ext("Compétences, projets, liens et modèle de message sont propres à ce type : les changer ne touche pas les autres types. Un type pas encore réglé reprend tes textes de départ."))
+            .child(div().mt(px(12.)).child(self.render_photo(cx)))
             .children(champs)
+            .children(par_type)
             .child(div().mt(px(18.)).child(commun::titre("Ma zone de prospection")))
             .child(commun::ext("Utilisée par la Carte pour trouver les commerces autour de toi (bars, garages, restaurants…). Rayon de 1 à 50 km. Tu peux aussi appuyer sur « Cibler » dans la Carte pour te localiser."))
             .child(
@@ -381,23 +418,9 @@ impl Render for ProfilVue {
                     .child(div().w(px(130.)).child(etiquette("Code postal")).child(Input::new(&self.code_postal)))
                     .child(div().w(px(110.)).child(etiquette("Rayon (km)")).child(Input::new(&self.rayon))),
             )
-            .child(div().mt(px(18.)).child(commun::titre("Messages et portfolio par type de vidéo")))
-            .child(commun::ext("Chaque type peut avoir son propre modèle de message et ses propres projets (ils remplacent les réglages par défaut pour ce type). Sans réglage, le modèle de sa famille est utilisé : mariage, créateur (gaming, YouTube…), pro (entreprise, événement…) ou créatif (clip, film…). Variables : {prenom} {projet} {projet_tu} {lieu} {nom} {metier} {competences} {projets} {liens} {tarif}"))
-            .child(etiquette("Type"))
-            .child(div().w(px(260.)).child(Select::new(&self.type_)))
-            .child(etiquette("Modèle de message pour ce type"))
-            .child(Textarea::new(&self.modele))
-            .child(ia_boutons::barre(
-                "profil",
-                &self.ia,
-                self.modele.clone(),
-                |v: &mut Self| &mut v.ia,
-                Self::demander_ia,
-                Self::ouvrir_reglages_ia,
-                cx,
-            ))
-            .child(etiquette("Projets pour ce type (une ligne : Titre | lien) — vide = « Mes projets par défaut »"))
-            .child(Textarea::new(&self.portfolio))
+            .child(div().mt(px(18.)).child(commun::titre(format!("Modèle de message — {}", self.cur))))
+            .child(commun::ext("Sans réglage, le modèle de sa famille est utilisé : mariage, créateur (gaming, YouTube…), pro (entreprise, événement…) ou créatif (clip, film…). Variables : {prenom} {projet} {projet_tu} {lieu} {nom} {metier} {competences} {projets} {liens} {tarif}"))
+            .child(div().mt(px(8.)).child(Textarea::new(&self.modele)))
             .child(
                 div().flex().mt(px(12.)).child(
                     bouton("rst", "Modèle par défaut de ce type", Genre::Sobre).on_click(cx.listener(
@@ -438,7 +461,7 @@ impl ProfilVue {
         let erreur = self.erreur.clone().map(|e| {
             div()
                 .mt(px(8.))
-                .text_size(px(12.5))
+                .text_size(px(13.5))
                 .text_color(crate::theme::c(crate::theme::C4))
                 .child(e)
         });
@@ -602,7 +625,7 @@ impl ProfilVue {
                     )
                     .child(match &self.erreur_photo {
                         Some(e) => div()
-                            .text_size(px(12.5))
+                            .text_size(px(13.5))
                             .text_color(crate::theme::c(crate::theme::ROUGE))
                             .child(e.clone()),
                         None => commun::ext(
@@ -610,52 +633,5 @@ impl ProfilVue {
                         ),
                     }),
             )
-    }
-}
-
-impl ProfilVue {
-    fn profil_ia(&self, cx: &App) -> ia::Profil {
-        let champ = |k: &str| {
-            self.champs
-                .iter()
-                .find(|(c, _)| *c == k)
-                .map(|(_, ch)| ch.valeur(cx))
-                .unwrap_or_default()
-        };
-        ia::Profil {
-            nom: champ("nom"),
-            metier: champ("metier"),
-            competences: champ("competences"),
-            projets: champ("projets"),
-            liens: champ("liens"),
-        }
-    }
-
-    fn demander_ia(&mut self, action: ia::Action, window: &mut Window, cx: &mut Context<Self>) {
-        let demande = ia::Demande {
-            action,
-            cible: ia::Cible::Modele,
-            type_video: self.cur.clone(),
-            texte: self.modele.read(cx).value().to_string(),
-            profil: self.profil_ia(cx),
-        };
-        let cle = ia::moteur(&self.dossier);
-        let champ = self.modele.clone();
-        ia_boutons::lancer(
-            self,
-            |v: &mut Self| &mut v.ia,
-            champ,
-            cle,
-            demande,
-            window,
-            cx,
-        );
-    }
-
-    fn ouvrir_reglages_ia(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let racine = self.racine.clone();
-        window.defer(cx, move |w, cx| {
-            let _ = racine.update(cx, |r, cx| r.ouvrir_ia(w, cx));
-        });
     }
 }

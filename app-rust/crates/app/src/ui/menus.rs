@@ -12,7 +12,7 @@ use gpui_kit::*;
 use serde_json::{json, Map, Value};
 
 use super::commun;
-use super::Racine;
+use super::{Onglet, Racine};
 use crate::theme::{self, a, c};
 
 /// Champs d'ajout des menus (`[data-add]`).
@@ -387,8 +387,16 @@ impl Racine {
                 l
             }))
             .child({
-                // « Vider la liste » (déjà dans Mon profil) accessible depuis les Annonces.
+                // Annonces : « Vider la liste » (déjà dans Mon profil). Liens de recherche : retire
+                // tous les liens affichés, comme « Vider la liste de recherche ».
                 let v = vue.clone();
+                let liens = (self.onglet == Onglet::Liens)
+                    .then(|| self.liens_affiches().map(|l| l.url.clone()).collect::<Vec<String>>());
+                let aide = if liens.is_some() {
+                    "Retirer les liens de recherche affichés (« Rétablir les liens retirés » les remet)"
+                } else {
+                    "Supprimer toutes les annonces (une copie de sécurité est faite avant)"
+                };
                 Button::new("tout-suppr")
                     .label("Tout supprimer")
                     .ghost()
@@ -398,10 +406,23 @@ impl Racine {
                     .border_color(a(theme::C4, 0.55))
                     .bg(a(theme::C4, 0.10))
                     .text_color(c(theme::C4))
-                    .text_size(px(12.5))
-                    .tooltip("Supprimer toutes les annonces (une copie de sécurité est faite avant)")
+                    .text_size(px(13.5))
+                    .tooltip(aide)
                     .on_click(move |_, window, app| {
                         v.update(app, |r, cx| {
+                            if let Some(urls) = liens.clone() {
+                                r.confirmer(
+                                    "Supprimer tous les liens de recherche ?",
+                                    format!(
+                                        "Retirer les {} liens de recherche ? « Rétablir les liens retirés » les remet.",
+                                        urls.len()
+                                    ),
+                                    window,
+                                    cx,
+                                    move |r, w, cx| r.retirer_liens(urls.clone(), w, cx),
+                                );
+                                return;
+                            }
                             r.confirmer(
                                 "Supprimer toutes les annonces ?",
                                 "Toutes les annonces, leur suivi (statut, note, rappel) et les noms enregistrés seront supprimés. Elles ne reviendront pas par l'extension. Une copie de sécurité est enregistrée juste avant : tu pourras tout restaurer depuis Sauvegarde.".into(),
@@ -457,14 +478,15 @@ fn menu(
         .anchor(ancre)
         .trigger(
             Button::new(SharedString::from(format!("{id}-b")))
-                .label(format!("{titre}  ▾"))
+                .label(titre)
+                .dropdown_caret(true)
                 .ghost()
                 .small()
                 .rounded_full()
                 .border_1()
                 .border_color(a(couleur, 0.4))
                 .bg(theme::verre())
-                .text_size(px(12.5)),
+                .text_size(px(13.5)),
         )
         .content(move |_, _, cx| {
             let lignes = contenu(vue.read(cx), &vue);
@@ -474,7 +496,7 @@ fn menu(
                 .max_h(px(360.))
                 .overflow_y_scroll()
                 .p(px(4.))
-                .text_size(px(13.))
+                .text_size(px(14.))
                 .children(lignes)
         })
 }

@@ -88,3 +88,11 @@
 ## 25. Un test négatif doit prouver que l'entrée est vraiment fausse (2026-12-18)
 - Le test « signature corrompue refusée » a d'abord échoué. Ce n'était pas une faille : ma « corruption » ne changeait rien (expression régulière qui ne trouvait rien, fichier identique au bon).
 - Règle : avant d'interpréter un test négatif, vérifier que l'entrée piégée diffère réellement de la bonne (empreinte, longueur, diff). Avant de conclure à une faille, vérifier le banc d'essai.
+
+## 24. Un bouton partagé entre onglets agit sur ce que l'onglet montre (2026-12-18)
+- **Correction** : « Tout supprimer » sur Liens de recherche vidait les annonces (« 0 annonce(s) supprimée(s) ») ; pour l'utilisateur, il ne faisait rien.
+- **Règle** : une action de la barre commune (menus) se décide selon `self.onglet` ; vérifier chaque bouton de la barre sur chaque onglet où elle s'affiche.
+
+## 26. « Alléger » ne touche pas à ce qui vient d'être demandé (2026-12-19)
+- **Correction** : en allégeant l'interface, j'ai neutralisé les séparateurs colorés du tableau que l'utilisateur venait de demander (« fais des couleurs comme sur l'image ») ; il a demandé de les remettre.
+- **Règle** : une demande générale (simplifier, alléger) n'annule pas une demande précise récente ; garder intact ce qui vient d'être livré à sa demande, sauf accord explicite.

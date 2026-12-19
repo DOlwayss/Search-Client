@@ -187,6 +187,8 @@ pub struct Racine {
     /// Indices de `rows` visibles avec le filtre courant.
     pub visibles: Vec<usize>,
     pub liens: Vec<LienRecherche>,
+    /// Liens de recherche : site choisi dans les filtres (`None` = tous).
+    pub site_liens: Option<String>,
     pub journal: Vec<EntreeJournal>,
     pub bilan: Option<Bilan>,
     pub charge: bool,
@@ -323,6 +325,7 @@ impl Racine {
             rows: Vec::new(),
             visibles: Vec::new(),
             liens: Vec::new(),
+            site_liens: None,
             journal: Vec::new(),
             bilan: None,
             charge: false,
@@ -466,7 +469,13 @@ impl Racine {
             Donnees::Liens(l) => {
                 let avant = self.liste.item_count();
                 self.liens = l;
-                self.maj_liste(avant, self.liens.len());
+                if let Some(s) = &self.site_liens {
+                    if !self.liens.iter().any(|x| &x.reseau == s) {
+                        self.site_liens = None;
+                    }
+                }
+                let apres = self.liens_affiches().count();
+                self.maj_liste(avant, apres);
             }
             Donnees::Journal(j) => self.journal = j,
             Donnees::Bilan(Ok(b)) => self.bilan = Some(b),
@@ -699,7 +708,8 @@ impl Racine {
         match self.etat.fiche(id) {
             Ok(Some(f)) => {
                 let moi = self.config.moi();
-                let v = cx.new(|cx| fiche::FicheVue::new(f, liste, moi, racine, window, cx));
+                let types = self.config.textes("types");
+                let v = cx.new(|cx| fiche::FicheVue::new(f, liste, moi, types, racine, window, cx));
                 self.poser_fenetre(Fenetre::Fiche(v), cx);
             }
             Ok(None) => {}
@@ -864,7 +874,7 @@ impl Racine {
                     )
                     .child(
                         div()
-                            .text_size(px(13.))
+                            .text_size(px(14.))
                             .text_color(c(theme::MU))
                             .child(etape),
                     ),
@@ -964,6 +974,20 @@ impl Racine {
             }
             Err(e) => self.signaler_erreur(format!("La liste n'a pas été vidée : {e}")),
         }
+        cx.notify();
+    }
+
+    /// Liens de recherche affichés : ceux du site choisi, ou tous.
+    pub fn liens_affiches(&self) -> impl Iterator<Item = &LienRecherche> {
+        self.liens
+            .iter()
+            .filter(|l| self.site_liens.as_ref().is_none_or(|s| *s == l.reseau))
+    }
+
+    /// Filtre de la liste de recherche par site (`None` = tous).
+    pub fn choisir_site_liens(&mut self, site: Option<String>, cx: &mut Context<Self>) {
+        self.site_liens = site;
+        self.liste.reset(self.liens_affiches().count());
         cx.notify();
     }
 
@@ -1109,7 +1133,7 @@ impl Render for Racine {
                     .bg(c(theme::BG))
                     .text_color(c(theme::TX))
                     .font_family(theme::POLICE)
-                    .text_size(px(14.))
+                    .text_size(px(15.))
                     .child(fond::Fond::element(fond_anime, self.debut, window))
                     .child(
                         div()
@@ -1233,7 +1257,7 @@ impl Render for Racine {
                                     .cursor_pointer()
                                     .bg(theme::verre())
                                     .hover(|s| s.bg(a(theme::BRAISE, 0.85)))
-                                    .child(icone("icons/s-x.svg", 15., c(theme::TX)))
+                                    .child(icone("icons/s-x.svg", 17., c(theme::TX)))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.fermer_fenetre(window, cx)
                                     })),
@@ -1247,7 +1271,7 @@ impl Render for Racine {
                                 .right(px(4.))
                                 .size(px(18.))
                                 .cursor(CursorStyle::ResizeUpLeftDownRight)
-                                .child(icone("icons/s-redim.svg", 14., c(theme::DISCRET)))
+                                .child(icone("icons/s-redim.svg", 16., c(theme::DISCRET)))
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(move |this, e: &MouseDownEvent, _, cx| {
@@ -1271,7 +1295,7 @@ impl Render for Racine {
             .bg(c(theme::BG))
             .text_color(c(theme::TX))
             .font_family(theme::POLICE)
-            .text_size(px(14.))
+            .text_size(px(15.))
             .child(fond::Fond::element(fond_anime, self.debut, window))
             .child(
                 div()

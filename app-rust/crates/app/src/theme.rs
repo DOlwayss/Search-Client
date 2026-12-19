@@ -15,8 +15,8 @@ pub const BG: u32 = 0x0c0906;
 /// Smoke Shade : panneaux, fenêtres, menus.
 pub const FUMEE: u32 = 0x231a12;
 pub const TX: u32 = 0xf6efe7;
-pub const MU: u32 = 0xa89a8b;
-pub const DISCRET: u32 = 0x6e6257;
+pub const MU: u32 = 0xbcaf9f;
+pub const DISCRET: u32 = 0x86796b;
 pub const BLANC: u32 = 0xffffff;
 pub const NOIR: u32 = 0x000000;
 

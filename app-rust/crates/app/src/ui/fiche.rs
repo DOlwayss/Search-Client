@@ -1,5 +1,5 @@
 //! Fiche client ✉ : détails, suivi (statut, rappel, note), texte complet, message proposé,
-//! ⚡ Répondre, navigation ◀ ▶ (touches ← →).
+//! ⚡ Répondre, choix du type de message, annonce précédente / suivante au clavier (← →).
 
 use std::time::Duration;
 
@@ -31,6 +31,9 @@ pub struct FicheVue {
     rappel: Entity<DatePickerState>,
     note: Entity<TextareaState>,
     message: Entity<TextareaState>,
+    /// Type de vidéo dont le modèle donne le message (choisi dans « Type de message »).
+    type_msg: String,
+    types_msg: Entity<SelectState<Vec<SharedString>>>,
     note_enregistree: String,
     copie: bool,
     retour: SharedString,
@@ -50,6 +53,7 @@ impl FicheVue {
         f: Fiche,
         liste: Vec<i64>,
         moi: Map<String, Value>,
+        types: Vec<String>,
         racine: WeakEntity<Racine>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -82,18 +86,30 @@ impl FicheVue {
                 .placeholder("Ex. : appeler jeudi, veut un devis pour 2 jours…")
                 .default_value(f.note.clone())
         });
-        let texte = messages::message(
-            &Annonce {
-                type_: &f.type_,
-                auteur: &f.auteur,
-                lieu: &f.lieu,
-                tarifs: &f.tarifs,
-            },
-            &moi,
-        );
+        let texte = message_pour(&f, &f.type_, &moi);
+        // « Type de message » : les types de Mon profil, plus celui de l'annonce s'il n'y est pas.
+        let mut choix: Vec<SharedString> = types.into_iter().map(Into::into).collect();
+        if !f.type_.is_empty() && f.type_ != "—" && !choix.iter().any(|t| *t == f.type_) {
+            choix.insert(0, f.type_.clone().into());
+        }
+        let ix = choix.iter().position(|t| *t == f.type_).map(IndexPath::new);
+        let types_msg = cx.new(|cx| SelectState::new(choix, ix, window, cx));
         let message = cx.new(|cx| TextareaState::new(window, cx).rows(15).default_value(texte));
 
         let abonnements = vec![
+            cx.subscribe_in(
+                &types_msg,
+                window,
+                |this, _, e: &SelectEvent<Vec<SharedString>>, window, cx| {
+                    if let SelectEvent::Confirm(Some(t)) = e {
+                        this.type_msg = t.to_string();
+                        let texte = message_pour(&this.f, &this.type_msg, &this.moi);
+                        this.message
+                            .update(cx, |s, cx| s.set_value(texte, window, cx));
+                        cx.notify();
+                    }
+                },
+            ),
             cx.subscribe_in(
                 &statut,
                 window,
@@ -143,6 +159,7 @@ impl FicheVue {
             }),
         ];
         let note_enregistree = f.note.clone();
+        let type_msg = f.type_.clone();
         Self {
             f,
             liste,
@@ -153,6 +170,8 @@ impl FicheVue {
             rappel,
             note,
             message,
+            type_msg,
+            types_msg,
             note_enregistree,
             copie: false,
             retour: SharedString::default(),
@@ -296,7 +315,7 @@ impl FicheVue {
         );
         if let Some(r) = r {
             self.retour = format!(
-                "✓ Message copié · {} ouvert · {}{}{}",
+                "✓ Message copié · {} ouvert · {}{}",
                 if self.f.profil.is_empty() {
                     "annonce"
                 } else {
@@ -308,11 +327,6 @@ impl FicheVue {
                 } else {
                     format!(" · relance le {}", jm(&r.rappel))
                 },
-                if self.pos + 1 < self.liste.len() {
-                    " — passe à la suivante ▶"
-                } else {
-                    ""
-                }
             )
             .into();
         }
@@ -345,7 +359,7 @@ fn ligne(cle: &'static str, _accent: u32, valeur: impl IntoElement) -> Div {
                 .w(px(84.))
                 .flex_none()
                 .text_color(c(theme::MU))
-                .text_size(px(12.5))
+                .text_size(px(13.5))
                 .child(cle),
         )
         .child(div().flex_1().min_w_0().child(valeur))
@@ -354,7 +368,6 @@ fn ligne(cle: &'static str, _accent: u32, valeur: impl IntoElement) -> Div {
 impl Render for FicheVue {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let f = &self.f;
-        let (pos, tot) = (self.pos, self.liste.len());
         let auteur = div()
             .flex()
             .flex_wrap()
@@ -454,7 +467,7 @@ impl Render for FicheVue {
                 div()
                     .mt(px(10.))
                     .text_color(c(theme::MU))
-                    .text_size(px(12.))
+                    .text_size(px(13.))
                     .child("Annonce"),
             )
             .child(
@@ -468,7 +481,7 @@ impl Render for FicheVue {
                     .border_1()
                     .border_color(theme::trait_())
                     .bg(a(theme::NOIR, 0.22))
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .child(f.texte.clone()),
             );
 
@@ -476,36 +489,22 @@ impl Render for FicheVue {
             div()
                 .flex_1()
                 .min_w_0()
+                .child(commun::titre("Message proposé"))
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .gap(px(10.))
+                        .mt(px(8.))
                         .mb(px(10.))
-                        .child(mini("prec", "◀ précédente", pos > 0).when(pos > 0, |b| {
-                            b.on_click(cx.listener(|t, _, w, cx| t.aller(-1, w, cx)))
-                        }))
-                        .child(commun::ext(format!("{} / {tot}", pos + 1)))
+                        .child(commun::ext("Type de message :"))
                         .child(
-                            mini("suiv", "suivante ▶", pos + 1 < tot).when(pos + 1 < tot, |b| {
-                                b.on_click(cx.listener(|t, _, w, cx| t.aller(1, w, cx)))
-                            }),
+                            div().w(px(200.)).child(
+                                Select::new(&self.types_msg)
+                                    .small()
+                                    .placeholder("Modèle général"),
+                            ),
                         ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_baseline()
-                        .gap(px(6.))
-                        .child(commun::titre("Message proposé"))
-                        .child(commun::ext(format!(
-                            "· modèle {}",
-                            if f.type_ != "—" {
-                                f.type_.as_str()
-                            } else {
-                                "général"
-                            }
-                        ))),
                 )
                 .child(Textarea::new(&self.message))
                 .child(ia_boutons::barre(
@@ -584,22 +583,30 @@ impl Render for FicheVue {
     }
 }
 
+/// Message proposé pour l'annonce avec le modèle du type `t` (« Type de message »).
+fn message_pour(f: &Fiche, t: &str, moi: &Map<String, Value>) -> String {
+    messages::message(
+        &Annonce {
+            type_: t,
+            auteur: &f.auteur,
+            lieu: &f.lieu,
+            tarifs: &f.tarifs,
+        },
+        moi,
+    )
+}
+
 impl FicheVue {
     fn demander_ia(&mut self, action: ia::Action, window: &mut Window, cx: &mut Context<Self>) {
-        let champ = |k: &str| {
-            self.moi
-                .get(k)
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string()
-        };
+        // Compétences, projets et liens : ceux du type de message choisi.
+        let champ = |k: &str| messages::champ_du_type(&self.moi, k, &self.type_msg);
         let demande = ia::Demande {
             action,
             cible: ia::Cible::Message {
                 annonce: self.f.texte.clone(),
                 tarifs: self.f.tarifs.clone(),
             },
-            type_video: self.f.type_.clone(),
+            type_video: self.type_msg.clone(),
             texte: self.message.read(cx).value().to_string(),
             profil: ia::Profil {
                 nom: champ("nom"),

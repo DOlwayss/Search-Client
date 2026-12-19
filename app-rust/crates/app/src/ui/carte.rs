@@ -769,7 +769,7 @@ impl CarteVue {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(px(11.5))
+                .text_size(px(12.5))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(c(theme::ACCENT))
                 .child(if n > 999 {
@@ -921,7 +921,7 @@ impl CarteVue {
                     .py(px(2.))
                     .rounded(px(6.))
                     .bg(a(theme::BG, 0.75))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(c(theme::MU))
                     .cursor_pointer()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -1014,7 +1014,7 @@ impl CarteVue {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .text_color(c(if erreur { theme::ROUGE } else { theme::MU }))
                     .child(etat),
             )
@@ -1056,7 +1056,7 @@ impl CarteVue {
             };
             return div()
                 .p(px(18.))
-                .text_size(px(13.))
+                .text_size(px(14.))
                 .text_color(c(theme::MU))
                 .child(texte)
                 .into_any_element();
@@ -1092,7 +1092,7 @@ impl CarteVue {
                     div()
                         .flex_none()
                         .p(px(12.))
-                        .text_size(px(12.))
+                        .text_size(px(13.))
                         .text_color(c(theme::DISCRET))
                         .child(format!("… et {reste} autres plus loin : affine avec la recherche ou les catégories.")),
                 )
@@ -1128,11 +1128,11 @@ impl CarteVue {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().text_size(px(13.5)).child(com.nom.clone()))
+                    .child(div().truncate().text_size(px(14.5)).child(com.nom.clone()))
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(12.))
+                            .text_size(px(13.))
                             .text_color(c(theme::MU))
                             .child(if com.genre.is_empty() {
                                 com.categorie.nom().to_string()
@@ -1144,7 +1144,7 @@ impl CarteVue {
             .child(
                 div()
                     .flex_none()
-                    .text_size(px(12.))
+                    .text_size(px(13.))
                     .text_color(c(theme::DISCRET))
                     .child(distance),
             )
@@ -1243,7 +1243,7 @@ impl CarteVue {
             encadre()
                 .px(px(14.))
                 .py(px(12.))
-                .text_size(px(12.5))
+                .text_size(px(13.5))
                 .text_color(c(theme::MU))
                 .child("Aucune adresse, téléphone ni email connus sur OpenStreetMap.")
                 .into_any_element()
@@ -1265,11 +1265,11 @@ impl CarteVue {
                         .flex()
                         .items_center()
                         .gap(px(8.))
-                        .child(theme::icone("icons/carte/clock.svg", 15., c(theme::MU)))
+                        .child(theme::icone("icons/carte/clock.svg", 17., c(theme::MU)))
                         .child(
                             div()
                                 .flex_1()
-                                .text_size(px(12.))
+                                .text_size(px(13.))
                                 .text_color(c(theme::DISCRET))
                                 .child("Horaires"),
                         )
@@ -1287,7 +1287,7 @@ impl CarteVue {
                     div()
                         .flex()
                         .gap(px(12.))
-                        .text_size(px(13.))
+                        .text_size(px(14.))
                         .child(
                             div()
                                 .w(px(110.))
@@ -1383,7 +1383,7 @@ impl CarteVue {
                             )
                             .child(
                                 div()
-                                    .text_size(px(12.5))
+                                    .text_size(px(13.5))
                                     .text_color(c(theme::MU))
                                     .child(sous_titre),
                             )
@@ -1394,7 +1394,7 @@ impl CarteVue {
                                         .items_center()
                                         .gap(px(5.))
                                         .pt(px(2.))
-                                        .text_size(px(11.5))
+                                        .text_size(px(12.5))
                                         .text_color(c(theme::ACCENT))
                                         .child(theme::icone(
                                             "icons/carte/star.svg",
@@ -1416,7 +1416,7 @@ impl CarteVue {
                             .rounded_full()
                             .cursor_pointer()
                             .hover(|s| s.bg(theme::verre_fort()))
-                            .child(theme::icone("icons/s-x.svg", 15., c(theme::MU)))
+                            .child(theme::icone("icons/s-x.svg", 17., c(theme::MU)))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.choisi = None;
                                 cx.notify();
@@ -1482,7 +1482,7 @@ impl CarteVue {
             .when_some(self.message.clone(), |d, m| {
                 d.child(
                     div()
-                        .text_size(px(12.))
+                        .text_size(px(13.))
                         .text_color(c(theme::ACCENT))
                         .child(m),
                 )
@@ -1500,11 +1500,11 @@ impl CarteVue {
                         .flex()
                         .items_start()
                         .gap(px(8.))
-                        .text_size(px(12.))
+                        .text_size(px(13.))
                         .text_color(c(theme::DISCRET))
                         .child(div().pt(px(1.)).child(theme::icone(
                             "icons/carte/info.svg",
-                            13.,
+                            15.,
                             c(theme::DISCRET),
                         )))
                         .child(div().flex_1().min_w_0().child(t)),
@@ -1528,7 +1528,7 @@ fn encadre() -> Div {
 fn titre_section(texte: &'static str) -> impl IntoElement {
     div()
         .pt(px(2.))
-        .text_size(px(11.5))
+        .text_size(px(12.5))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(theme::DISCRET))
         .child(texte)
@@ -1553,7 +1553,7 @@ fn bouton_icone(
         .rounded_full()
         .cursor_pointer()
         .hover(|s| s.bg(theme::verre_fort()))
-        .child(theme::icone(icone_, 14., c(theme::MU)))
+        .child(theme::icone(icone_, 16., c(theme::MU)))
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
             action(cx);
@@ -1588,7 +1588,7 @@ fn ligne_contact(
                 .justify_center()
                 .rounded_full()
                 .bg(a(theme::BLANC, 0.05))
-                .child(theme::icone(icone_, 15., c(theme::MU))),
+                .child(theme::icone(icone_, 17., c(theme::MU))),
         )
         .child(
             div()
@@ -1599,11 +1599,11 @@ fn ligne_contact(
                 .gap(px(1.))
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(c(theme::DISCRET))
                         .child(libelle),
                 )
-                .child(div().text_size(px(13.5)).child(valeur)),
+                .child(div().text_size(px(14.5)).child(valeur)),
         )
         .when_some(lien, |d, url| {
             d.child(bouton_icone(
@@ -1649,7 +1649,7 @@ fn bouton_site(site: &str, url: String) -> Stateful<Div> {
         .bg(theme::verre())
         .cursor_pointer()
         .hover(|s| s.bg(theme::verre_fort()))
-        .child(theme::icone("icons/carte/globe.svg", 16., c(theme::ACCENT)))
+        .child(theme::icone("icons/carte/globe.svg", 18., c(theme::ACCENT)))
         .child(
             div()
                 .flex_1()
@@ -1658,21 +1658,21 @@ fn bouton_site(site: &str, url: String) -> Stateful<Div> {
                 .flex_col()
                 .child(
                     div()
-                        .text_size(px(13.))
+                        .text_size(px(14.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child("Site web"),
                 )
                 .child(
                     div()
                         .truncate()
-                        .text_size(px(11.5))
+                        .text_size(px(12.5))
                         .text_color(c(theme::MU))
                         .child(court),
                 ),
         )
         .child(theme::icone(
             "icons/carte/external-link.svg",
-            14.,
+            16.,
             c(theme::MU),
         ))
         .on_click(move |_, _, cx| {
@@ -1749,7 +1749,7 @@ impl Render for CarteVue {
                     .when(!self.commerces.is_empty(), |d| {
                         d.child(
                             div()
-                                .text_size(px(12.))
+                                .text_size(px(13.))
                                 .text_color(c(theme::DISCRET))
                                 .child(format!(
                                     "{n_visibles} affichés, du plus proche au plus loin"

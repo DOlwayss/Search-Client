@@ -28,7 +28,7 @@ fn vide(texte: &'static str) -> Div {
         .flex()
         .justify_center()
         .text_color(c(theme::MU))
-        .text_size(px(14.))
+        .text_size(px(15.))
         .child(texte)
 }
 
@@ -37,7 +37,7 @@ fn th(texte: &'static str, largeur: Option<f32>) -> Div {
         .px(px(14.))
         .pt(px(16.))
         .pb(px(10.))
-        .text_size(px(12.5))
+        .text_size(px(13.5))
         .text_color(c(theme::MU))
         .child(texte);
     match largeur {
@@ -89,14 +89,14 @@ impl Racine {
                         .flex()
                         .border_b_1()
                         .border_color(a(theme::BLANC, 0.05))
-                        .text_size(px(13.))
+                        .text_size(px(14.))
                         .child(td(L[0]).child(x.t.clone()))
                         .child(td(L[1]).text_color(c(couleur)).child(x.verdict).when(
                             !x.raison.is_empty(),
                             |d| {
                                 d.child(
                                     div()
-                                        .text_size(px(11.5))
+                                        .text_size(px(12.5))
                                         .text_color(c(theme::MU))
                                         .child(x.raison.clone()),
                                 )
@@ -138,7 +138,7 @@ impl Racine {
                         .text_size(px(30.))
                         .child(v),
                 )
-                .child(div().text_size(px(12.5)).text_color(c(theme::MU)).child(l))
+                .child(div().text_size(px(13.5)).text_color(c(theme::MU)).child(l))
         };
         let taux = if b.contactes > 0 {
             format!(
@@ -175,7 +175,7 @@ fn table_taux(titre: &'static str, col: &'static str, l: &[LigneTaux]) -> Div {
     };
     let entete = div()
         .flex()
-        .text_size(px(12.5))
+        .text_size(px(13.5))
         .text_color(c(theme::MU))
         .child(cell(div().flex_1()).child(col))
         .children(
@@ -191,7 +191,7 @@ fn table_taux(titre: &'static str, col: &'static str, l: &[LigneTaux]) -> Div {
                 let t = x.taux.map(|t| (t * 100.0).round());
                 div()
                     .flex()
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .child(cell(div().flex_1()).child(x.nom.clone()))
                     .children(
                         [x.total, x.contactes, x.gagnes, x.perdus]

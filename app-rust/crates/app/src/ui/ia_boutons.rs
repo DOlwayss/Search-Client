@@ -106,7 +106,10 @@ pub fn barre<V: 'static>(
     let b = |id: &'static str, a: Action, icone: &'static str, cx: &mut Context<V>| {
         let actif = etat.en_cours == Some(a);
         bouton(id, if actif { "…" } else { libelle(a) }, Genre::Sobre)
-            .child(theme::icone(icone, 14., c(theme::ACCENT)))
+            .flex()
+            .items_center()
+            .gap(px(7.))
+            .child(theme::icone(icone, 16., c(theme::ACCENT)))
             .when(!occupe, |d| {
                 d.on_click(cx.listener(move |v, _, w, cx| demander(v, a, w, cx)))
             })
@@ -167,6 +170,6 @@ pub fn barre<V: 'static>(
         .children(
             etat.message
                 .clone()
-                .map(|m| div().text_size(px(12.5)).text_color(c(theme::MU)).child(m)),
+                .map(|m| div().text_size(px(13.5)).text_color(c(theme::MU)).child(m)),
         )
 }

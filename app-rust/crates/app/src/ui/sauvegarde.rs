@@ -164,19 +164,19 @@ impl SauvegardeVue {
             .bg(theme::verre())
             .child(
                 div()
-                    .text_size(px(12.))
+                    .text_size(px(13.))
                     .text_color(c(theme::MU))
                     .child("Emplacement des sauvegardes"),
             )
             .child(
                 div()
                     .mt(px(3.))
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .child(actuel.display().to_string()),
             )
             .when_some(introuvable, |d, x| {
                 d.child(
-                    div().mt(px(4.)).text_size(px(12.)).text_color(c(theme::C4)).child(format!(
+                    div().mt(px(4.)).text_size(px(13.)).text_color(c(theme::C4)).child(format!(
                         "Dossier choisi introuvable ({}) : les sauvegardes vont dans le dossier d'origine.",
                         x.display()
                     )),
@@ -333,7 +333,7 @@ impl Render for SauvegardeVue {
                                 .w(px(130.))
                                 .flex_none()
                                 .text_color(c(theme::MU))
-                                .text_size(px(12.))
+                                .text_size(px(13.))
                                 .child(f.date.clone()),
                         )
                         .child(div().flex_1().min_w_0().truncate().child(format!(
@@ -400,7 +400,7 @@ impl Render for SauvegardeVue {
             .child(div().mt(px(18.)).child(commun::titre("Recommencer à zéro")))
             .child(
                 div()
-                    .text_size(px(12.5))
+                    .text_size(px(13.5))
                     .text_color(c(theme::MU))
                     .child("Efface toutes les annonces, le suivi, les réglages et Mon profil, comme au premier lancement. Une copie de sécurité complète est d'abord enregistrée dans le dossier des sauvegardes : tu pourras tout restaurer."),
             )

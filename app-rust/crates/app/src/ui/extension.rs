@@ -132,7 +132,7 @@ fn etape(n: &str, titre: &str, texte: &str, fait: bool) -> Div {
                 .border_1()
                 .border_color(a(couleur, 0.7))
                 .bg(a(couleur, 0.12))
-                .text_size(px(12.))
+                .text_size(px(13.))
                 .child(if fait {
                     "✓".to_string()
                 } else {
@@ -146,14 +146,14 @@ fn etape(n: &str, titre: &str, texte: &str, fait: bool) -> Div {
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_size(px(13.5))
+                        .text_size(px(14.5))
                         .child(titre.to_string()),
                 )
                 .child(
                     div()
                         .mt(px(2.))
                         .text_color(c(theme::MU))
-                        .text_size(px(12.5))
+                        .text_size(px(13.5))
                         .child(texte.to_string()),
                 ),
         )
@@ -290,7 +290,7 @@ impl Render for ExtensionVue {
                     .border_color(a(couleur, 0.5))
                     .bg(a(couleur, 0.08))
                     .text_color(c(couleur))
-                    .text_size(px(12.5))
+                    .text_size(px(13.5))
                     .child(texte),
             )
             .child(

@@ -159,7 +159,7 @@ fn encadre(texte: impl Into<SharedString>, couleur: u32) -> Div {
         .border_color(a(couleur, 0.5))
         .bg(a(couleur, 0.08))
         .text_color(c(couleur))
-        .text_size(px(12.5))
+        .text_size(px(13.5))
         .child(texte.into())
 }
 
@@ -212,7 +212,7 @@ impl Render for MiseAJourVue {
                         .child(
                             div()
                                 .mt(px(14.))
-                                .text_size(px(13.))
+                                .text_size(px(14.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child("Nouveautés"),
                         )
@@ -222,7 +222,7 @@ impl Render for MiseAJourVue {
                                 .mt(px(6.))
                                 .max_h(px(220.))
                                 .overflow_y_scroll()
-                                .text_size(px(12.5))
+                                .text_size(px(13.5))
                                 .text_color(c(theme::TX))
                                 .child(notes.clone()),
                         );

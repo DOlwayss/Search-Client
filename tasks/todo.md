@@ -221,3 +221,33 @@ Décisions utilisateur : OpenStreetMap ; lecture du site du commerce pour les co
 - [x] `README.md` à la racine : présentation, structure, commandes, publication.
 - [x] Écran de lancement (1,1 s) à chaque ouverture de Search : logo, « Search Clients », barre de progression, « Ouverture de ta base… », « Chargement de tes annonces… », fondu. Même mécanisme que l'écran après la création du profil (`Transition::Profil` / `Transition::Demarrage`). Vérifié au pilote. Ajout (absent de l'ancienne version Python).
 - [x] Version 5.1.1 publiée (Release GitHub v5.1.1, `publier.ps1`) ; mise à jour 5.1.0 → 5.1.1 depuis le bouton « Mises à jour » **validée par l'utilisateur** sur son PC (2026-12-18).
+
+## Tableau des annonces en colonnes séparées (2026-12-19, demande utilisateur)
+- [x] La colonne « Annonce » est séparée en Publiée · Réseau · Type de vidéo · Lieu · Description · Tarif · Réponses · Suivi · Lien (auteur + ouvrir / fiche / ignorer), d'après la maquette fournie. Aucune information retirée : mode du réseau (« scan ») sous le nom, nom complet et auteur en info-bulle.
+- [x] Une couleur par colonne (trait en tête, teinte légère des cellules) : réseau bleu, type vert, lieu orange, description cyan, tarif jaune, réponses violet, suivi gris, lien rose. Titres sans majuscules (choix ADR-007 conservé).
+- [x] Colonnes qui rétrécissent ensemble avec la fenêtre (en-tête et lignes alignés) ; Suivi et Réponses gardent leur largeur. Vérifié au pilote à 1240×800 et 1600×900 sur une copie des données ; fmt / clippy / tests OK.
+
+## Interface allégée, même design (2026-12-19, demande utilisateur)
+- [x] Texte un cran plus grand partout (+1 px sur toutes les tailles jusqu'à 14 px ; titres inchangés). Gris de texte plus clairs (`MU`, `DISCRET`) pour la lisibilité.
+- [x] Icônes +2 px (barre latérale 20 px, actions des lignes plus claires) ; flèches des menus Réseaux / Mots-clés / … : vrai chevron (`dropdown_caret`) au lieu de « ▾ » ; badges à émoticônes (⚡ ⏰ 📝) plus grands.
+- [x] Allègement : compteurs à zéro des filtres en discret ; couleurs de séparation du tableau gardées (retirées puis remises à la demande de l'utilisateur) ; description et lieu terminés par « … » au lieu d'être coupés ; la description ne rétrécit plus (elle grandit avec la fenêtre).
+- [x] Boutons IA (Corriger / Améliorer / Générer) : icône à côté du texte (elle passait dessous).
+- [x] Vérifié au pilote (copie des données, 1240×800) : Annonces, Liens de recherche, Bilan, Fiche client, Mon profil ; fmt / clippy / tests OK.
+
+## Liens de recherche simplifiés (2026-12-19, demande utilisateur : « page incompréhensible »)
+- [x] Une phrase d'explication en tête. Les pilules « Ouvrir toutes les recherches de : » (une par site, sur plusieurs lignes) sont remplacées par un menu « Site : tous (N) ▾ » qui filtre la liste, et un bouton « Ouvrir les N recherches » pour le site choisi (même confirmation qu'avant).
+- [x] **Ajout signalé** : le filtre de la liste par site (n'existait pas dans la version Python).
+- [x] « Vider la liste de recherche » retiré : doublon de « Tout supprimer » sur cet onglet, qui retire maintenant les liens affichés (tous, ou ceux du site choisi). « Rétablir les liens retirés (N) » devient un lien discret.
+- [x] Vérifié au pilote (copie des données, 224 liens) : menu, choix d'un site (le menu se ferme), liste filtrée, bouton Ouvrir ; fmt / clippy / tests OK.
+
+## Colonnes « catégories » comme la maquette (2026-12-19, demande utilisateur)
+- [x] Annonces et Liens de recherche : titres de colonnes en capitales (petits, appuyés), fond de colonne teinté plus marqué, trait plein de la couleur en tête, séparateurs colorés. Les capitales remplacent ici le choix « sans majuscules » d'ADR-007, à la demande de l'utilisateur (image fournie).
+- [x] Liste de recherche : mêmes couleurs que les annonces (réseau bleu, type vert, lieu orange, recherche rose) ; pastille de type verte partout ; nom du réseau en graisse normale ; la croix « retirer » est dans la colonne Recherche (plus de bande noire à droite).
+- [x] Vérifié au pilote (copie des données + 3 annonces d'essai envoyées au serveur local de la version de test) ; fmt / clippy / tests OK.
+
+## Fiche : type de message ; Mon profil : réglages par type (2026-12-19, demande utilisateur)
+- [x] Fiche client : « ◀ précédente · n / N · suivante ▶ » retiré (demande) ; à la place, menu « Type de message : [type ▾] » (types de Mon profil + celui de l'annonce) qui refait le message proposé avec le modèle, les compétences, projets et liens de ce type. Le type de l'annonce n'est pas modifié. Les flèches ← → du clavier passent toujours d'une annonce à l'autre ; le texte « — passe à la suivante ▶ » après Répondre est retiré.
+- [x] Mon profil : « Type de vidéo » tout en haut. Compétences, Mes projets et Mes liens sont propres à chaque type (`moi.competences_types`, `moi.portfolios`, `moi.liens_types`) : modifier un type ne touche pas les autres. Un type jamais réglé reprend les textes généraux existants (`moi.competences`, `moi.projets`, `moi.liens`, conservés tels quels). L'ancien champ « Projets pour ce type » est fusionné dans « Mes projets ».
+- [x] Boutons IA retirés de Mon profil (ils restent dans la fiche ; à remettre ailleurs plus tard, `Cible::Modele` gardé). L'IA de la fiche utilise les compétences / projets / liens du type de message choisi.
+- [x] `messages::champ_du_type` + test (type propre, type non réglé, type vidé) ; vérifié au pilote sur une copie (changement de type dans la fiche, indépendance des types dans Mon profil, enregistrement : seul `competences_types.Clip` écrit) ; fmt / clippy / tests OK.
+- Limite : les outils MCP (Claude Desktop) « modifier le profil » changent les textes généraux, donc seulement les types pas encore réglés à part.

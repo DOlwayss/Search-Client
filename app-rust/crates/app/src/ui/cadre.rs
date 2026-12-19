@@ -35,7 +35,7 @@ fn bouton(
             }
         })
         .window_control_area(zone)
-        .child(icone(chemin, 14., c(theme::TX)))
+        .child(icone(chemin, 16., c(theme::TX)))
 }
 
 /// Boutons de la fenêtre, collés au coin haut droit.

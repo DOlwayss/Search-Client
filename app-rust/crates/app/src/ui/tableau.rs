@@ -1,6 +1,8 @@
 //! Tableau des annonces (onglet Annonces) et des liens de recherche : colonnes, badges et
 //! états de ligne (score, nouvelle annonce, sélection, Gagné/Perdu, rappel).
 
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::popover::Popover;
 use gpui_kit::component::select::Select;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::Sizable as _;
@@ -17,13 +19,15 @@ use crate::theme::{self, a, c, icone};
 #[derive(Clone, Copy)]
 enum Col {
     // Annonces.
-    Annonce,
+    Publiee,
+    ReseauAnnonce,
+    TypeAnnonce,
     Lieu,
+    Description,
     Tarif,
     Reponses,
     Suivi,
-    Publiee,
-    Actions,
+    Contact,
     // Liens de recherche.
     Reseau,
     Type,
@@ -32,45 +36,101 @@ enum Col {
 }
 
 impl Col {
-    const ANNONCES: [Col; 7] = [
-        Col::Annonce,
+    const ANNONCES: [Col; 9] = [
+        Col::Publiee,
+        Col::ReseauAnnonce,
+        Col::TypeAnnonce,
         Col::Lieu,
+        Col::Description,
         Col::Tarif,
         Col::Reponses,
         Col::Suivi,
-        Col::Publiee,
-        Col::Actions,
+        Col::Contact,
     ];
     const LIENS: [Col; 4] = [Col::Reseau, Col::Type, Col::LieuLien, Col::Lien];
 
     fn titre(self) -> &'static str {
         match self {
-            Col::Annonce => "Annonce",
-            Col::Lieu | Col::LieuLien => "Lieu",
+            Col::Publiee => "Publiée",
+            Col::ReseauAnnonce => "Réseau",
+            Col::TypeAnnonce => "Type de vidéo",
+            Col::Lieu => "Lieu",
+            Col::Description => "Description",
             Col::Tarif => "Tarif",
             Col::Reponses => "Réponses",
             Col::Suivi => "Suivi",
-            Col::Publiee => "Publiée",
-            Col::Actions => "",
+            Col::Contact => "Lien",
             Col::Reseau => "Réseau",
             Col::Type => "Type de vidéo",
+            Col::LieuLien => "Lieu",
             Col::Lien => "Recherche",
         }
     }
 
+    /// Couleur de la colonne (tableau des annonces) : trait en tête et teinte des cellules.
+    fn couleur(self) -> Option<u32> {
+        match self {
+            Col::ReseauAnnonce | Col::Reseau => Some(theme::BLEU),
+            Col::TypeAnnonce | Col::Type => Some(theme::VERT),
+            Col::Lieu | Col::LieuLien => Some(theme::ORANGE),
+            Col::Description => Some(theme::CYAN),
+            Col::Tarif => Some(theme::ACCENT),
+            Col::Reponses => Some(theme::VIO),
+            Col::Suivi => Some(theme::GRIS),
+            Col::Contact | Col::Lien => Some(theme::ROSE),
+            _ => None,
+        }
+    }
+
+    /// Cellule : largeur de base, qui rétrécit avec la fenêtre (même règle pour l'en-tête
+    /// et les lignes, donc les colonnes restent alignées). Suivi et Réponses gardent la leur.
+    /// Description ne rétrécit jamais (son texte est replié à sa largeur de base) : elle grandit.
     fn cellule(self) -> Div {
         let d = div().min_w_0().px(px(10.)).py(px(12.)).overflow_hidden();
-        match self {
-            Col::Annonce | Col::Lien => d.flex_1(),
-            Col::Lieu => d.w(px(120.)).flex_none(),
-            Col::Tarif => d.w(px(170.)).flex_none(),
-            Col::Reponses => d.w(px(84.)).flex_none().flex().justify_center(),
-            Col::Suivi => d.w(px(176.)).flex_none(),
-            Col::Publiee => d.w(px(118.)).flex_none(),
-            Col::Actions => d.w(px(110.)).flex_none().flex().justify_end(),
+        let base = |d: Div, w: f32| d.flex_basis(px(w)).flex_grow_0().flex_shrink_1();
+        let d = match self {
+            Col::Lien => d.flex_1(),
+            Col::Publiee => base(d, 96.),
+            Col::ReseauAnnonce => base(d, 116.),
+            Col::TypeAnnonce => base(d, 120.),
+            Col::Lieu => base(d, 104.),
+            Col::Description => d.flex_basis(px(170.)).flex_grow_1().flex_shrink_0(),
+            Col::Tarif => base(d, 146.),
+            Col::Reponses => d.w(px(80.)).flex_none().flex().justify_center(),
+            Col::Suivi => d.w(px(168.)).flex_none(),
+            Col::Contact => base(d, 180.).flex().items_center().gap(px(2.)),
             Col::Reseau => d.w(px(240.)).flex_none(),
             Col::Type => d.w(px(190.)).flex_none(),
             Col::LieuLien => d.w(px(220.)).flex_none(),
+        };
+        match self.couleur() {
+            Some(k) => d.bg(a(k, 0.10)).border_l_1().border_color(a(k, 0.3)),
+            None => d,
+        }
+    }
+
+    /// Cellule d'en-tête. Maquette de l'utilisateur : titre en capitales, petit et
+    /// appuyé, fond teinté et trait plein de la couleur de la colonne.
+    fn entete(self) -> Div {
+        let d = self
+            .cellule()
+            .py(px(11.))
+            .text_size(px(12.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(a(theme::TX, 0.72))
+            .truncate()
+            .child(self.titre().to_uppercase());
+        match self.couleur() {
+            Some(k) => d.relative().bg(a(k, 0.16)).child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(2.))
+                    .bg(a(k, 0.9)),
+            ),
+            None => d,
         }
     }
 }
@@ -165,14 +225,14 @@ fn cellule_reseau(r: &str) -> Div {
         .child(point(theme::couleur_reseau(nom), 7.))
         .child(
             div()
-                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(a(theme::TX, 0.9))
                 .whitespace_nowrap()
                 .child(nom.to_string()),
         )
         .when(!suf.is_empty(), |d| {
             d.child(
                 div()
-                    .text_size(px(11.5))
+                    .text_size(px(12.5))
                     .text_color(c(theme::DISCRET))
                     .child(suf.to_string()),
             )
@@ -186,8 +246,10 @@ fn pil_type(t: &str) -> Option<Div> {
             .px(px(9.))
             .py(px(1.))
             .rounded_full()
-            .bg(theme::verre_fort())
-            .text_size(px(11.5))
+            .border_1()
+            .border_color(a(theme::VERT, 0.4))
+            .bg(a(theme::VERT, 0.12))
+            .text_size(px(12.5))
             .text_color(c(theme::TX))
             .whitespace_nowrap()
             .child(t.to_string())
@@ -209,6 +271,7 @@ fn action(
         .id(id.into())
         .role(Role::Button)
         .aria_label(aide)
+        .flex_none()
         .size(px(30.))
         .flex()
         .items_center()
@@ -216,7 +279,7 @@ fn action(
         .rounded_full()
         .cursor_pointer()
         .hover(move |s| s.bg(a(survol, 0.16)))
-        .child(icone(chemin, 15., c(theme::MU)))
+        .child(icone(chemin, 17., a(theme::TX, 0.82)))
         .tooltip(move |w, cx| Tooltip::new(aide).build(w, cx))
         .on_mouse_down(MouseButton::Left, arreter)
 }
@@ -240,16 +303,13 @@ impl Racine {
             .px(px(10.))
             .border_b_1()
             .border_color(theme::trait_())
-            .children(colonnes.iter().map(|k| {
-                k.cellule()
-                    .py(px(9.))
-                    .text_size(px(12.5))
-                    .text_color(c(theme::MU))
-                    .truncate()
-                    .child(k.titre())
-            }));
+            // Place du trait de score des lignes, pour aligner les colonnes.
+            .when(onglet != Onglet::Liens, |d| {
+                d.child(div().flex_none().w(px(3.)))
+            })
+            .children(colonnes.iter().map(|k| k.entete()));
         let n = match onglet {
-            Onglet::Liens => self.liens.len(),
+            Onglet::Liens => self.liens_affiches().count(),
             _ => self.visibles.len(),
         };
         let corps = if n == 0 {
@@ -271,7 +331,7 @@ impl Racine {
                 .px(px(24.))
                 .py(px(64.))
                 .text_color(c(theme::MU))
-                .text_size(px(14.))
+                .text_size(px(15.))
                 .line_height(px(22.))
                 .child(div().max_w(px(560.)).text_center().child(texte))
                 .into_any_element()
@@ -323,7 +383,7 @@ impl Racine {
     }
 
     fn ligne_lien(&mut self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
-        let Some(l) = self.liens.get(ix) else {
+        let Some(l) = self.liens_affiches().nth(ix) else {
             return div().into_any_element();
         };
         let url = l.url.clone();
@@ -336,7 +396,7 @@ impl Racine {
             .px(px(10.))
             .border_b_1()
             .border_color(a(theme::BLANC, 0.05))
-            .text_size(px(13.5))
+            .text_size(px(14.5))
             .cursor_pointer()
             .hover(|s| s.bg(a(theme::BLANC, 0.04)))
             .on_click(cx.listener(move |_, _, _, cx| {
@@ -351,27 +411,35 @@ impl Racine {
             )
             .child(Col::LieuLien.cellule().truncate().child(l.lieu.clone()))
             .child(
-                Col::Lien.cellule().child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .text_color(c(theme::ACCENT))
-                        .child("Ouvrir la recherche")
-                        .child(icone("icons/external-link.svg", 13., c(theme::ACCENT))),
-                ),
-            )
-            .child(
-                action(
-                    ("retirer-lien", ix as u64),
-                    "icons/s-x.svg",
-                    "Retirer ce lien de la liste",
-                    theme::ROUGE,
-                )
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    cx.stop_propagation();
-                    this.retirer_liens(vec![a_retirer.clone()], window, cx);
-                })),
+                Col::Lien
+                    .cellule()
+                    .py(px(6.))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .text_color(c(theme::ACCENT))
+                            .child("Ouvrir la recherche")
+                            .child(icone("icons/external-link.svg", 15., c(theme::ACCENT))),
+                    )
+                    .child(
+                        action(
+                            ("retirer-lien", ix as u64),
+                            "icons/s-x.svg",
+                            "Retirer ce lien de la liste",
+                            theme::ROUGE,
+                        )
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.retirer_liens(vec![a_retirer.clone()], window, cx);
+                            },
+                        )),
+                    ),
             )
             .into_any_element()
     }
@@ -400,49 +468,80 @@ impl Racine {
         let id = r.id;
         let url = r.url.clone();
 
-        let annonce = Col::Annonce
+        let (nom_reseau, mode) = decouper_reseau(&r.reseau);
+        let nom_complet = r.reseau.clone();
+        let reseau = Col::ReseauAnnonce
             .cellule()
+            .text_size(px(14.))
             .child(
                 div()
+                    .id(("rs", id as u64))
                     .flex()
                     .items_center()
-                    .gap(px(8.))
+                    .gap(px(7.))
                     .min_w_0()
-                    .text_size(px(13.))
-                    .child(cellule_reseau(&r.reseau))
-                    .when(!r.auteur.is_empty(), |d| {
-                        d.child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .text_color(c(theme::MU))
-                                .child(r.auteur.clone()),
-                        )
-                    })
-                    .children(pil_type(&r.type_)),
+                    .tooltip(move |w, cx| Tooltip::new(nom_complet.clone()).build(w, cx))
+                    .child(
+                        div()
+                            .flex_none()
+                            .child(point(theme::couleur_reseau(nom_reseau), 7.)),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_color(a(theme::TX, 0.9))
+                            .child(nom_reseau.to_string()),
+                    ),
             )
-            .child(
-                div()
-                    .mt(px(4.))
-                    .text_size(px(13.5))
-                    .line_height(px(19.))
-                    .text_color(a(theme::TX, 0.86))
-                    .line_clamp(2)
-                    .child(if r.resume.is_empty() {
-                        "Ouvrir l’annonce".to_string()
-                    } else {
-                        r.resume.clone()
-                    }),
-            );
+            .when(!mode.is_empty(), |d| {
+                d.child(
+                    div()
+                        .mt(px(2.))
+                        .pl(px(14.))
+                        .truncate()
+                        .text_size(px(12.5))
+                        .text_color(c(theme::DISCRET))
+                        .child(mode.to_string()),
+                )
+            });
+
+        let type_video =
+            Col::TypeAnnonce
+                .cellule()
+                .flex()
+                .items_start()
+                .child(pil_type(&r.type_).map_or_else(
+                    || np("—").into_any_element(),
+                    |d| d.flex_shrink_1().min_w_0().truncate().into_any_element(),
+                ));
+
+        let description = Col::Description.cellule().child(
+            div()
+                .text_size(px(14.5))
+                .line_height(px(19.))
+                .text_color(a(theme::TX, 0.86))
+                .line_clamp(3)
+                .text_ellipsis()
+                .child(if r.resume.is_empty() {
+                    "Ouvrir l’annonce".to_string()
+                } else {
+                    r.resume.clone()
+                }),
+        );
 
         let lieu =
             Col::Lieu
                 .cellule()
-                .text_size(px(13.))
+                .text_size(px(14.))
                 .child(if r.lieu.is_empty() || r.lieu == "—" {
                     np("—").into_any_element()
                 } else {
-                    div().line_clamp(2).child(r.lieu.clone()).into_any_element()
+                    div()
+                        .line_clamp(2)
+                        .text_ellipsis()
+                        .child(r.lieu.clone())
+                        .into_any_element()
                 });
 
         let tarif = Col::Tarif.cellule().child(if r.tarifs.is_empty() {
@@ -451,7 +550,7 @@ impl Racine {
             div()
                 .flex()
                 .flex_col()
-                .text_size(px(13.))
+                .text_size(px(14.))
                 .line_height(px(18.))
                 .children(r.tarifs.iter().enumerate().map(|(i, t)| {
                     div()
@@ -469,7 +568,7 @@ impl Racine {
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .child(x),
                                     2 => {
-                                        div().text_color(c(theme::MU)).text_size(px(11.5)).child(x)
+                                        div().text_color(c(theme::MU)).text_size(px(12.5)).child(x)
                                     }
                                     _ => div().child(x),
                                 }
@@ -493,11 +592,13 @@ impl Racine {
                     .rounded(px(10.))
                     .font_family(theme::TITRE)
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(14.))
+                    .text_size(px(15.))
+                    .border_1()
+                    .border_color(a(theme::VIO, 0.35))
                     .bg(if chaud {
                         a(theme::ACCENT, 0.16)
                     } else {
-                        theme::verre_fort()
+                        a(theme::VIO, 0.16)
                     })
                     .text_color(if chaud {
                         c(theme::ACCENT)
@@ -522,7 +623,7 @@ impl Racine {
                     .border_1()
                     .border_color(theme::trait_())
                     .bg(theme::verre())
-                    .text_size(px(12.5))
+                    .text_size(px(13.5))
                     .child(point(theme::couleur_statut(&r.statut), 7.))
                     .child(
                         div().flex_1().min_w_0().child(
@@ -568,7 +669,7 @@ impl Racine {
             .cellule()
             .child(
                 div()
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .whitespace_nowrap()
                     .truncate()
                     .text_color(if neuf.is_some() {
@@ -580,7 +681,7 @@ impl Racine {
             )
             .child(
                 div()
-                    .text_size(px(12.))
+                    .text_size(px(13.))
                     .text_color(c(theme::MU))
                     .child(format!(
                         "{}{il_y_a}",
@@ -594,9 +695,26 @@ impl Racine {
             .filter_map(|i| self.rows.get(*i).map(|x| x.id))
             .collect();
         let a_ouvrir = r.url.clone();
-        let actions = Col::Actions
+        let contact = Col::Contact
             .cellule()
-            .gap(px(2.))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(14.))
+                    .child(if r.auteur.is_empty() {
+                        np("—").into_any_element()
+                    } else {
+                        let auteur = r.auteur.clone();
+                        div()
+                            .id(("auteur", id as u64))
+                            .truncate()
+                            .child(r.auteur.clone())
+                            .tooltip(move |w, cx| Tooltip::new(auteur.clone()).build(w, cx))
+                            .into_any_element()
+                    }),
+            )
             .child(
                 action(
                     ("ouvrir", id as u64),
@@ -664,13 +782,15 @@ impl Racine {
                     .rounded_full()
                     .bg(a(theme::ACCENT, 0.08 + s * 0.8)),
             )
-            .child(annonce)
+            .child(publiee)
+            .child(reseau)
+            .child(type_video)
             .child(lieu)
+            .child(description)
             .child(tarif)
             .child(reponses)
             .child(suivi)
-            .child(publiee)
-            .child(actions);
+            .child(contact);
 
         match neuf.filter(|t| t.elapsed() < FLASH) {
             Some(_) if self.animations => ligne
@@ -684,93 +804,135 @@ impl Racine {
         }
     }
 
-    /// « Vider la liste de recherche » et « Rétablir les liens retirés ».
-    fn render_gestion_liens(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let retires = self.config.textes("liens_retires").len();
-        div()
-            .flex()
-            .gap(px(6.))
-            .ml_auto()
-            .when(!self.liens.is_empty(), |d| {
-                d.child(
-                    commun::pilule("vider-liens", "Vider la liste de recherche")
-                        .py(px(6.))
-                        .px(px(12.))
-                        .text_size(px(12.5))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            let urls: Vec<String> =
-                                this.liens.iter().map(|l| l.url.clone()).collect();
-                            this.confirmer(
-                                "Vider la liste de recherche",
-                                format!(
-                                    "Retirer les {} liens de recherche ? « Rétablir » les remet.",
-                                    urls.len()
-                                ),
-                                window,
-                                cx,
-                                move |r, w, cx| r.retirer_liens(urls.clone(), w, cx),
-                            );
-                        })),
-                )
-            })
-            .when(retires > 0, |d| {
-                d.child(
-                    commun::pilule(
-                        "retablir-liens",
-                        format!("Rétablir les liens retirés ({retires})"),
-                    )
-                    .py(px(6.))
-                    .px(px(12.))
-                    .text_size(px(12.5))
-                    .on_click(cx.listener(|this, _, window, cx| this.retablir_liens(window, cx))),
-                )
-            })
-    }
-
-    /// Liens de recherche : « Ouvrir toutes les recherches de ce réseau » (Tkinter, P74).
+    /// Liens de recherche : choix du site (menu), « Ouvrir les N recherches » du site choisi
+    /// (Tkinter P74 : ouvrir toutes les recherches d'un réseau) et « Rétablir ».
     fn render_ouvrir_reseau(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut reseaux: Vec<(String, usize)> = Vec::new();
+        let mut sites: Vec<(String, usize)> = Vec::new();
         for l in &self.liens {
-            match reseaux.iter_mut().find(|(n, _)| *n == l.reseau) {
+            match sites.iter_mut().find(|(n, _)| *n == l.reseau) {
                 Some((_, k)) => *k += 1,
-                None => reseaux.push((l.reseau.clone(), 1)),
+                None => sites.push((l.reseau.clone(), 1)),
             }
         }
+        let choix = self.site_liens.clone();
+        let affiches = self.liens_affiches().count();
+        let retires = self.config.textes("liens_retires").len();
+        let titre = match &choix {
+            Some(s) => format!("Site : {s} ({affiches})"),
+            None => format!("Site : tous ({})", self.liens.len()),
+        };
+        let vue = cx.entity();
+        let mut options: Vec<(Option<String>, String)> =
+            vec![(None, format!("Tous les sites ({})", self.liens.len()))];
+        options.extend(
+            sites
+                .iter()
+                .map(|(nom, n)| (Some(nom.clone()), format!("{nom} ({n})"))),
+        );
+        let choix_menu = choix.clone();
+        let menu = Popover::new("site-liens")
+            .anchor(Anchor::TopLeft)
+            .trigger(
+                Button::new("site-liens-b")
+                    .label(titre)
+                    .dropdown_caret(true)
+                    .ghost()
+                    .small()
+                    .rounded_full()
+                    .border_1()
+                    .border_color(a(theme::BLEU, 0.4))
+                    .bg(theme::verre())
+                    .text_size(px(13.5)),
+            )
+            .content(move |_, _, cx| {
+                let popover = cx.entity();
+                div()
+                    .id("site-liens-m")
+                    .min_w(px(260.))
+                    .max_h(px(380.))
+                    .overflow_y_scroll()
+                    .p(px(4.))
+                    .text_size(px(14.))
+                    .children(options.iter().enumerate().map(|(i, (site, texte))| {
+                        let on = *site == choix_menu;
+                        let (site, vue, popover) = (site.clone(), vue.clone(), popover.clone());
+                        div()
+                            .id(("site", i))
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .px(px(8.))
+                            .py(px(6.))
+                            .rounded(px(8.))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(a(theme::BLANC, 0.06)))
+                            .child(div().w(px(14.)).text_color(c(theme::ACCENT)).child(if on {
+                                "✓"
+                            } else {
+                                ""
+                            }))
+                            .child(texte.clone())
+                            .on_click(move |_, window, app| {
+                                vue.update(app, |r, cx| r.choisir_site_liens(site.clone(), cx));
+                                popover.update(app, |p, cx| p.dismiss(window, cx));
+                            })
+                    }))
+            });
         div()
             .flex()
-            .flex_wrap()
-            .items_center()
-            .gap(px(6.))
-            .when(!reseaux.is_empty(), |d| {
-                d.child(commun::ext("Ouvrir toutes les recherches de :").mr(px(4.)))
-            })
-            .children(reseaux.into_iter().map(|(nom, n)| {
-                let id = SharedString::from(format!("ouvrir-{nom}"));
-                commun::pilule(id, format!("{nom} ({n})"))
-                    .py(px(6.))
-                    .px(px(12.))
-                    .text_size(px(12.5))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        let urls: Vec<String> = this
-                            .liens
-                            .iter()
-                            .filter(|l| l.reseau == nom)
-                            .map(|l| l.url.clone())
-                            .collect();
-                        this.confirmer(
-                            "Ouvrir",
-                            format!("Ouvrir {} onglets pour « {nom} » ?", urls.len()),
-                            window,
-                            cx,
-                            move |_, _, cx| {
-                                for u in &urls {
-                                    systeme::ouvrir_url(u, cx);
-                                }
-                            },
-                        );
-                    }))
-            }))
-            .child(self.render_gestion_liens(cx))
+            .flex_col()
+            .gap(px(10.))
+            .child(commun::ext(
+                "Chaque lien ouvre une recherche toute prête sur un site. Choisis un site, puis ouvre ses recherches une par une ou toutes d'un coup.",
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(12.))
+                    .when(!sites.is_empty(), |d| d.child(menu))
+                    .when_some(choix, |d, site| {
+                        d.child(
+                            commun::bouton(
+                                "ouvrir-site",
+                                format!("Ouvrir les {affiches} recherches"),
+                                commun::Genre::Principal,
+                            )
+                            .py(px(6.))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                let urls: Vec<String> =
+                                    this.liens_affiches().map(|l| l.url.clone()).collect();
+                                this.confirmer(
+                                    "Ouvrir",
+                                    format!("Ouvrir {} onglets pour « {site} » ?", urls.len()),
+                                    window,
+                                    cx,
+                                    move |_, _, cx| {
+                                        for u in &urls {
+                                            systeme::ouvrir_url(u, cx);
+                                        }
+                                    },
+                                );
+                            })),
+                        )
+                    })
+                    .when(retires > 0, |d| {
+                        d.child(
+                            div()
+                                .id("retablir-liens")
+                                .role(Role::Button)
+                                .cursor_pointer()
+                                .text_size(px(13.5))
+                                .text_color(c(theme::ACCENT))
+                                .hover(|s| s.underline())
+                                .child(format!("Rétablir les liens retirés ({retires})"))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.retablir_liens(window, cx)
+                                })),
+                        )
+                    }),
+            )
     }
 }
 

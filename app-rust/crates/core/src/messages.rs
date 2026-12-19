@@ -101,6 +101,29 @@ fn sous_texte<'a>(moi: &'a Map<String, Value>, objet: &str, t: &str) -> Option<&
     texte_vrai(moi.get(objet).and_then(|o| o.get(t)))
 }
 
+/// Objet de `moi` qui garde, par type de vidéo, les compétences, projets ou liens.
+pub fn objet_par_type(cle: &str) -> Option<&'static str> {
+    match cle {
+        "competences" => Some("competences_types"),
+        "projets" => Some("portfolios"),
+        "liens" => Some("liens_types"),
+        _ => None,
+    }
+}
+
+/// Compétences, projets ou liens d'un type : sa valeur propre si elle existe (même vide :
+/// le type a été réglé à part), sinon le texte général de `moi` (valeur de départ).
+pub fn champ_du_type(moi: &Map<String, Value>, cle: &str, t: &str) -> String {
+    let propre = objet_par_type(cle)
+        .and_then(|o| moi.get(o))
+        .and_then(|o| o.get(t))
+        .and_then(Value::as_str);
+    propre
+        .or_else(|| moi.get(cle).and_then(Value::as_str))
+        .unwrap_or("")
+        .to_string()
+}
+
 /// `modeleDe(t)` : modèle propre au type, sinon `moi.modele`, sinon le modèle par défaut.
 pub fn modele_de(moi: &Map<String, Value>, t: &str) -> String {
     sous_texte(moi, "modeles", t)
@@ -176,18 +199,15 @@ fn variable(cle: &str, a: &Annonce<'_>, moi: &Map<String, Value>) -> Option<Stri
         "metier" => texte_vrai(moi.get("metier"))
             .unwrap_or("vidéaste")
             .to_string(),
-        "competences" => texte_vrai(moi.get("competences"))
-            .map_or_else(String::new, |c| format!("Mes compétences : {c}")),
-        "projets" => {
-            let port = sous_texte(moi, "portfolios", t)
-                .or_else(|| texte_vrai(moi.get("projets")))
-                .unwrap_or("");
-            liste(port, "Quelques-unes de mes réalisations :")
-        }
-        "liens" => liste(
-            texte_vrai(moi.get("liens")).unwrap_or(""),
-            "Pour voir mon travail :",
+        "competences" => match champ_du_type(moi, "competences", t) {
+            c if c.is_empty() => String::new(),
+            c => format!("Mes compétences : {c}"),
+        },
+        "projets" => liste(
+            &champ_du_type(moi, "projets", t),
+            "Quelques-unes de mes réalisations :",
         ),
+        "liens" => liste(&champ_du_type(moi, "liens", t), "Pour voir mon travail :"),
         "tarif" if !a.tarifs.is_empty() => format!(
             "Bien noté pour le budget indiqué ({}).",
             a.tarifs.join(" ; ")
@@ -314,6 +334,42 @@ mod tests {
             message(&a, &m),
             "Bonjour Marie,\n\nFélicitations pour votre mariage ! J'ai vu votre annonce : vous cherchez quelqu'un pour votre mariage à Bordeaux. Je suis Dragks, monteur vidéo, et j'aime garder des souvenirs fidèles et émouvants de cette journée, de la cérémonie à la soirée.\n\nMes compétences : drone, 4K\n\nQuelques-unes de mes réalisations :\n- Mariage A : https://a.fr\n- Teaser\n\nPour voir mon travail :\n- Site : https://d.fr\n\nBien noté pour le budget indiqué (budget 800–1 200 €).\nSi vous le souhaitez, je peux vous présenter mes formules et vous préparer un devis adapté à votre date et à votre lieu.\n\nBien cordialement,\nDragks"
         );
+    }
+
+    #[test]
+    fn competences_projets_liens_propres_au_type() {
+        let m = moi(json!({
+            "competences": "général", "projets": "Défaut | x", "liens": "Site | s",
+            "competences_types": {"Gaming": "OBS, montage rapide", "Vlog": ""},
+            "liens_types": {"Gaming": "Twitch | t"},
+        }));
+        assert_eq!(
+            champ_du_type(&m, "competences", "Gaming"),
+            "OBS, montage rapide"
+        );
+        // Type jamais réglé : il reprend les textes généraux.
+        assert_eq!(champ_du_type(&m, "competences", "YouTube"), "général");
+        assert_eq!(champ_du_type(&m, "projets", "YouTube"), "Défaut | x");
+        // Type vidé à part : il reste vide, sans reprendre le texte général.
+        assert_eq!(champ_du_type(&m, "competences", "Vlog"), "");
+        let a = |t| Annonce {
+            type_: t,
+            auteur: "Léo",
+            lieu: "—",
+            tarifs: &[],
+        };
+        let g = message(&a("Gaming"), &m);
+        assert!(g.contains("Mes compétences : OBS, montage rapide"), "{g}");
+        assert!(
+            g.contains("- Twitch : t") && !g.contains("- Site : s"),
+            "{g}"
+        );
+        let y = message(&a("YouTube"), &m);
+        assert!(
+            y.contains("Mes compétences : général") && y.contains("- Site : s"),
+            "{y}"
+        );
+        assert!(!message(&a("Vlog"), &m).contains("Mes compétences"));
     }
 
     #[test]

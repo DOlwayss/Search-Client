@@ -22,7 +22,7 @@ pub fn pilule(id: impl Into<ElementId>, texte: impl Into<SharedString>) -> State
         .border_1()
         .border_color(theme::trait_())
         .bg(theme::verre())
-        .text_size(px(13.))
+        .text_size(px(14.))
         .whitespace_nowrap()
         .cursor_pointer()
         .hover(|s| {
@@ -91,7 +91,7 @@ pub fn bouton(
         } else {
             FontWeight::SEMIBOLD
         })
-        .text_size(px(13.))
+        .text_size(px(14.))
         .whitespace_nowrap()
         .cursor_pointer()
         .hover(move |s| s.bg(survol))
@@ -115,7 +115,7 @@ pub fn mini(
         .border_1()
         .border_color(theme::trait_())
         .bg(theme::verre())
-        .text_size(px(12.))
+        .text_size(px(13.))
         .child(texte);
     if actif {
         d.cursor_pointer().hover(|s| s.bg(theme::verre_fort()))
@@ -129,11 +129,11 @@ pub fn badge(texte: impl Into<SharedString>, couleur: u32, fond: f32) -> Div {
     div()
         .flex_none()
         .px(px(8.))
-        .py(px(1.))
+        .py(px(2.))
         .rounded_full()
         .bg(a(couleur, fond.max(0.14)))
         .text_color(c(couleur))
-        .text_size(px(11.))
+        .text_size(px(13.))
         .whitespace_nowrap()
         .child(texte.into())
 }
@@ -143,7 +143,7 @@ pub fn np(texte: impl Into<SharedString>) -> Div {
     div()
         .text_color(c(theme::MU))
         .italic()
-        .text_size(px(12.))
+        .text_size(px(13.))
         .child(texte.into())
 }
 
@@ -151,7 +151,7 @@ pub fn np(texte: impl Into<SharedString>) -> Div {
 pub fn ext(texte: impl Into<SharedString>) -> Div {
     div()
         .text_color(c(theme::MU))
-        .text_size(px(12.))
+        .text_size(px(13.))
         .child(texte.into())
 }
 
@@ -171,7 +171,7 @@ pub fn etiquette(texte: impl Into<SharedString>) -> Div {
         .mt(px(12.))
         .mb(px(5.))
         .text_color(c(theme::MU))
-        .text_size(px(12.5))
+        .text_size(px(13.5))
         .child(texte.into())
 }
 

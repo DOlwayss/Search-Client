@@ -189,7 +189,7 @@ impl Render for Assistant {
             Etape::Termine(r) => {
                 let texte = compte_rendu(r);
                 div()
-                    .child(div().text_size(px(14.)).child(texte.clone()))
+                    .child(div().text_size(px(15.)).child(texte.clone()))
                     .child(
                         div().flex().mt(px(16.)).child(
                             bouton("ok", "Ouvrir Search", Genre::Vert)
@@ -199,7 +199,7 @@ impl Render for Assistant {
                     .into_any_element()
             }
             Etape::Choix(erreur) => div()
-                .child(div().text_size(px(14.)).child(
+                .child(div().text_size(px(15.)).child(
                     "Aucune donnée de l'ancienne version de Search n'a été trouvée automatiquement. Que veux-tu faire ?",
                 ))
                 .children(erreur.clone().map(|e| div().mt(px(10.)).text_color(c(theme::C4)).child(e)))

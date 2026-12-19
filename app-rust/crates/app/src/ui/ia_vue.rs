@@ -129,7 +129,7 @@ impl Render for IaVue {
             .child(
                 div()
                     .mt(px(6.))
-                    .text_size(px(12.5))
+                    .text_size(px(13.5))
                     .text_color(c(theme::MU))
                     .child(format!("{etat_cle} Modèle : Claude Opus 5.5.")),
             )
@@ -168,7 +168,7 @@ impl Render for IaVue {
             .child(
                 div()
                     .mt(px(8.))
-                    .text_size(px(12.5))
+                    .text_size(px(13.5))
                     .text_color(c(theme::MU))
                     .child(format!("Adresse MCP : {} — Search doit être ouvert (ou caché près de l'horloge).", self.adresse_mcp())),
             )
@@ -178,7 +178,7 @@ impl Render for IaVue {
                     .p(px(12.))
                     .rounded(theme::R_CARTE)
                     .bg(theme::verre())
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .child(m)
             }))
             .child(

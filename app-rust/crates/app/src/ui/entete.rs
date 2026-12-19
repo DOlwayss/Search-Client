@@ -63,7 +63,7 @@ fn bouton_icone(
         .hover(|s| s.bg(theme::verre_fort()))
         .child(icone(
             chemin,
-            18.,
+            20.,
             if actif { c(theme::TX) } else { c(theme::MU) },
         ))
         .tooltip(move |w, cx| Tooltip::new(aide).build(w, cx))
@@ -116,7 +116,7 @@ fn entree_nav(
         .child(
             div()
                 .whitespace_nowrap()
-                .text_size(px(14.))
+                .text_size(px(15.))
                 .text_color(teinte)
                 .when(actif, |d| d.font_weight(FontWeight::MEDIUM))
                 .when(!ouverte, |d| d.opacity(0.))
@@ -161,7 +161,7 @@ impl Racine {
                 .border_1()
                 .border_color(a(couleur, 0.4))
                 .bg(a(couleur, 0.10))
-                .text_size(px(13.))
+                .text_size(px(14.))
                 .child(point(couleur, 8.))
                 .child(div().flex_1().child(texte))
                 .child(
@@ -173,7 +173,7 @@ impl Racine {
                         .rounded_full()
                         .cursor_pointer()
                         .hover(|s| s.bg(theme::verre_fort()))
-                        .child(icone("icons/s-x.svg", 14., c(theme::MU)))
+                        .child(icone("icons/s-x.svg", 16., c(theme::MU)))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             fermer(this);
                             cx.notify();
@@ -564,7 +564,7 @@ impl Racine {
                     .border_1()
                     .border_color(theme::trait_())
                     .bg(theme::verre())
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .cursor_pointer()
                     .hover(|s| s.bg(theme::verre_fort()))
                     .child(pastille)
@@ -720,7 +720,7 @@ impl Racine {
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .text_size(px(12.))
+                        .text_size(px(13.))
                         .text_color(c(theme::MU))
                         .child(point(couleur, 6.))
                         .child(l),
@@ -767,7 +767,7 @@ impl Racine {
                             .child(
                                 div()
                                     .mt(px(4.))
-                                    .text_size(px(14.))
+                                    .text_size(px(15.))
                                     .text_color(c(theme::MU))
                                     .child(phrase),
                             ),
@@ -825,13 +825,13 @@ impl Racine {
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(14.))
+                            .text_size(px(15.))
                             .child("Extension en direct"),
                     )
                     .child(div().flex_1())
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .text_size(px(13.))
                             .text_color(c(theme::MU))
                             .child(format!("{total} en 24 h")),
                     ),
@@ -839,7 +839,7 @@ impl Racine {
             .child(
                 div()
                     .mt(px(4.))
-                    .text_size(px(12.))
+                    .text_size(px(13.))
                     .text_color(c(theme::MU))
                     .truncate()
                     .child(complet),
@@ -867,11 +867,11 @@ impl Racine {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(icone("icons/s-alarm-clock.svg", 15., c(theme::ROUGE)))
+                    .child(icone("icons/s-alarm-clock.svg", 17., c(theme::ROUGE)))
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(14.))
+                            .text_size(px(15.))
                             .child("Rappels du jour"),
                     )
                     .child(div().flex_1())
@@ -896,12 +896,12 @@ impl Racine {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .text_size(px(12.5))
+                    .text_size(px(13.5))
                     .rounded(px(8.))
                     .cursor_pointer()
                     .hover(|s| s.text_color(c(theme::ACCENT)))
                     .child(div().flex_1().min_w_0().truncate().child(qui))
-                    .child(icone("icons/s-mail.svg", 13., c(theme::MU)))
+                    .child(icone("icons/s-mail.svg", 15., c(theme::MU)))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.ouvrir_fiche(id, liste.clone(), window, cx)
                     }))
@@ -943,7 +943,7 @@ impl Racine {
                 commun::pilule(SharedString::from(format!("filtre-{nom}")), *nom)
                     .py(px(6.))
                     .px(px(12.))
-                    .text_size(px(12.5))
+                    .text_size(px(13.5))
                     .when(!on, |d| d.text_color(c(theme::MU)))
                     .when(on, |d| {
                         d.bg(c(theme::TX))
@@ -951,9 +951,11 @@ impl Racine {
                             .border_color(a(theme::BLANC, 0.0))
                     })
                     .children(compte.map(|n| {
+                        // Compteur à zéro : discret, pour alléger la barre.
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .when(!on, |d| d.text_color(c(theme::TX)))
+                            .when(!on && n > 0, |d| d.text_color(c(theme::TX)))
+                            .when(!on && n == 0, |d| d.text_color(c(theme::DISCRET)))
                             .child(n.to_string())
                     }))
                     .on_click(
@@ -980,7 +982,7 @@ impl Racine {
                 .border_1()
                 .border_color(a(theme::BLEU, 0.45))
                 .bg(a(theme::BLEU, 0.10))
-                .text_size(px(13.))
+                .text_size(px(14.))
                 .child(format!(
                     "{} annonce(s) sélectionnée(s) : passer en",
                     self.selection.len()
