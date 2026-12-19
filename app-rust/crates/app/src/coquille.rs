@@ -203,12 +203,10 @@ impl Coquille {
         })?);
         let demarrage = self
             .rt
-            .block_on(if cfg!(feature = "driver") {
-                // Version de test : ports à part, pour tourner à côté de la vraie application.
-                search_server::demarrer_sur(etat.clone(), 18900..=18909)
-            } else {
-                search_server::demarrer_sur(etat.clone(), search_server::PORTS)
-            })
+            .block_on(search_server::demarrer_sur(
+                etat.clone(),
+                crate::systeme::ports(),
+            ))
             .map_err(|e| anyhow::anyhow!("Le serveur de l'extension n'a pas pu démarrer : {e}"))?;
         let (port, avant) = match demarrage {
             Demarrage::Lance {
@@ -253,10 +251,15 @@ impl Coquille {
         if a_creer {
             racine.update(cx, |r, cx| r.ouvrir_premier_profil(window, cx));
         } else if self.premier_lancement {
-            racine.update(cx, |r, cx| r.ouvrir_extension(window, cx));
+            // Profil repris de l'ancienne version : didacticiel, puis installation de l'extension.
+            racine.update(cx, |r, cx| r.ouvrir_didacticiel(true, window, cx));
         } else {
             // Ouverture habituelle : court écran de lancement pendant le chargement des données.
             racine.update(cx, |r, cx| r.lancer_transition(Transition::Demarrage, cx));
+            // Déjà utilisateur avant le didacticiel (mise à jour) : il s'affiche une fois.
+            if !config.booleen(search_core::models::config::DIDACTICIEL_VU) {
+                racine.update(cx, |r, cx| r.ouvrir_didacticiel(false, window, cx));
+            }
         }
         Ok(Some(Ecran::Principal(racine)))
     }

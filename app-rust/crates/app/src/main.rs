@@ -42,6 +42,22 @@ fn main() {
         systeme::erreur(TITRE, "Le dossier des données (%APPDATA%) est introuvable.");
         return;
     };
+    // Ancienne entrée Claude Desktop (`npx mcp-remote`, adresse figée) ou exécutable déplacé :
+    // remplacée par le pont `Search.exe --mcp`. Jamais pour un dossier de données d'essai.
+    if std::env::var_os(search_core::paths::VAR_DOSSIER).is_none() {
+        std::thread::spawn(|| {
+            match std::env::current_exe()
+                .map_err(|e| e.to_string())
+                .and_then(|e| claude_desktop::reparer(&e))
+            {
+                Ok(true) => {
+                    tracing::info!("entrée MCP de Claude Desktop réparée (pont Search.exe --mcp)")
+                }
+                Ok(false) => {}
+                Err(e) => tracing::warn!("entrée MCP de Claude Desktop non réparée : {e}"),
+            }
+        });
+    }
     let rt = match tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .thread_name("search-serveur")
@@ -76,7 +92,7 @@ fn afficher_instance_existante() {
         return;
     };
     rt.block_on(async {
-        for port in search_server::PORTS {
+        for port in crate::systeme::ports() {
             if search_server::version_sur(port).await.as_deref() == Some(search_server::VERSION)
                 && search_server::demander_affichage(port).await
             {

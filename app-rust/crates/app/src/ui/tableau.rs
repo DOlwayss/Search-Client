@@ -322,7 +322,7 @@ impl Racine {
             } else if !self.rows.is_empty() || self.filtre == super::Filtre::Ignorees {
                 "Aucune annonce dans ce filtre."
             } else {
-                "Aucune annonce pour le moment. Active l'extension (icône verte) puis défile sur Facebook, Instagram, X, LinkedIn ou un site d'emploi (Indeed, HelloWork, France Travail, Welcome to the Jungle) : les annonces arrivent ici en direct."
+                "Aucune annonce pour le moment. Active l'extension (logo Search en couleur) puis défile sur Facebook, Instagram, X, LinkedIn ou un site d'emploi (Indeed, HelloWork, France Travail, Welcome to the Jungle) : les annonces arrivent ici en direct."
             };
             div()
                 .flex_1()

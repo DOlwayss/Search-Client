@@ -256,7 +256,7 @@ impl Render for ExtensionVue {
             .child(etape(
                 "3",
                 "Épingle l'icône et passe-la sur ON",
-                "Dans le navigateur, clique sur la pièce de puzzle 🧩 à droite de la barre d'adresse, épingle « Search », puis clique sur son icône : elle devient verte (ON).",
+                "Dans le navigateur, clique sur la pièce de puzzle 🧩 à droite de la barre d'adresse, épingle « Search », puis clique sur son logo : en couleur, elle est activée (en gris, en pause).",
                 matches!(statut, Statut::Prete { .. }),
             ))
             .child(etape(

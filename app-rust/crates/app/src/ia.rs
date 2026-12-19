@@ -51,8 +51,6 @@ pub enum Action {
 /// Le texte travaillé : un modèle (avec variables) ou le message d'une annonce précise.
 #[derive(Debug, Clone)]
 pub enum Cible {
-    // Boutons IA du modèle retirés de Mon profil (2026-12-19) : l'utilisateur veut les remettre ailleurs.
-    #[allow(dead_code)]
     Modele,
     /// Message prêt à envoyer : texte de l'annonce et tarifs / budgets qu'on y a repérés.
     Message {

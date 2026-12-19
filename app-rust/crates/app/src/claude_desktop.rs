@@ -23,32 +23,42 @@ pub fn dossier() -> Option<PathBuf> {
         .or(Some(classique))
 }
 
-/// `npx` est-il installé (Node.js) ? Cherché dans le PATH, puis dans Program Files.
-pub fn npx_present() -> bool {
-    let dans_path = std::env::var_os("PATH")
-        .map(|p| {
-            std::env::split_paths(&p)
-                .any(|d| d.join("npx.cmd").is_file() || d.join("npx.exe").is_file())
-        })
-        .unwrap_or(false);
-    dans_path
-        || std::env::var_os("ProgramFiles")
-            .map(PathBuf::from)
-            .is_some_and(|d| d.join("nodejs").join("npx.cmd").is_file())
-}
-
-/// Entrée MCP, au même format que les autres serveurs HTTP de Claude Desktop :
-/// `npx -y mcp-remote <adresse> --header "Authorization: Bearer <jeton>"`.
-pub fn entree_npx(adresse: &str, jeton: &str) -> Value {
-    json!({
-        "command": "npx",
-        "args": ["-y", "mcp-remote", adresse, "--header", format!("Authorization: Bearer {jeton}")]
-    })
-}
-
-/// Sans Node.js : ce `Search.exe` sert lui-même de pont stdio (il lit le jeton tout seul).
+/// Entrée MCP : ce `Search.exe` sert de pont stdio. Il lance Search s'il est fermé, trouve son
+/// port et lit le jeton lui-même : rien de figé dans la configuration de Claude.
+/// (Révision 2026-12-19 : l'ancien `npx mcp-remote http://127.0.0.1:<port>/mcp` échouait pour
+/// de bon quand Search était fermé au démarrage de Claude, ou sur un autre port.)
 pub fn entree_exe(exe: &Path) -> Value {
     json!({ "command": exe.display().to_string(), "args": ["--mcp"] })
+}
+
+/// Entrée `search-clients` à refaire : ancien format `npx mcp-remote`, ou pont dont
+/// l'exécutable n'existe plus (Search déplacé ou réinstallé ailleurs).
+pub fn a_reparer(entree: &Value) -> bool {
+    let commande = entree.get("command").and_then(Value::as_str).unwrap_or("");
+    let pont = entree
+        .get("args")
+        .and_then(Value::as_array)
+        .is_some_and(|a| a.len() == 1 && a[0] == "--mcp");
+    !pont || !Path::new(commande).is_file()
+}
+
+/// Au démarrage de Search : si Claude Desktop a déjà une entrée `search-clients` à refaire,
+/// elle est remplacée par le pont (copie `.bak` avant). Rien n'est ajouté si l'entrée n'existe
+/// pas : seul le bouton « Ajouter Search à Claude Desktop » le fait.
+pub fn reparer(exe: &Path) -> Result<bool, String> {
+    let Some(rep) = dossier() else {
+        return Ok(false);
+    };
+    let Ok(texte) = std::fs::read_to_string(rep.join("claude_desktop_config.json")) else {
+        return Ok(false);
+    };
+    let Ok(v) = serde_json::from_str::<Value>(&texte) else {
+        return Ok(false);
+    };
+    match v.get("mcpServers").and_then(|s| s.get(NOM)) {
+        Some(e) if a_reparer(e) => installer(entree_exe(exe)).map(|_| true),
+        _ => Ok(false),
+    }
 }
 
 /// Configuration fusionnée : les autres réglages et serveurs sont gardés.
@@ -109,10 +119,19 @@ mod tests {
         assert!(fusionner(None, entree_exe(exe)).is_ok());
         assert!(fusionner(Some("pas du json"), entree_exe(exe)).is_err());
         assert!(fusionner(Some(r#"{"mcpServers":[]}"#), entree_exe(exe)).is_err());
-        let n = entree_npx("http://127.0.0.1:8777/mcp", "abc");
-        assert_eq!(n["command"], "npx");
-        assert_eq!(n["args"][1], "mcp-remote");
-        assert_eq!(n["args"][2], "http://127.0.0.1:8777/mcp");
-        assert_eq!(n["args"][4], "Authorization: Bearer abc");
+    }
+
+    #[test]
+    fn ancienne_entree_npx_a_reparer() {
+        let npx = json!({
+            "command": "npx",
+            "args": ["-y", "mcp-remote", "http://127.0.0.1:8777/mcp", "--header", "Authorization: Bearer abc"]
+        });
+        assert!(a_reparer(&npx));
+        assert!(a_reparer(&entree_exe(Path::new(
+            r"Z:\nulle part\Search.exe"
+        ))));
+        let exe = std::env::current_exe().unwrap_or_default();
+        assert!(!a_reparer(&entree_exe(&exe)));
     }
 }

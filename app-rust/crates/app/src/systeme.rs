@@ -22,16 +22,22 @@ pub fn dossier_extension() -> Option<PathBuf> {
 pub struct Navigateur {
     pub nom: &'static str,
     pub exe: PathBuf,
-    /// Page des extensions : seule adresse non http(s) que Search y ouvre.
+    /// Page des extensions, telle que le navigateur l'affiche : seule adresse non http(s)
+    /// que Search y ouvre.
     pub page: &'static str,
+    /// Adresse réellement passée au navigateur pour cette page. Brave affiche « brave:// » mais
+    /// ne reconnaît pas ce préfixe au lancement : ses pages internes s'y appellent « chrome:// ».
+    pub lancement: &'static str,
 }
 
-/// (nom, exécutable, sous-dossier d'installation, page des extensions), par ordre de préférence.
-const CONNUS: [(&str, &str, &str, &str); 3] = [
+/// (nom, exécutable, sous-dossier d'installation, page des extensions affichée, adresse lancée),
+/// par ordre de préférence.
+const CONNUS: [(&str, &str, &str, &str, &str); 3] = [
     (
         "Chrome",
         "chrome.exe",
         r"Google\Chrome\Application",
+        "chrome://extensions/",
         "chrome://extensions/",
     ),
     (
@@ -39,11 +45,13 @@ const CONNUS: [(&str, &str, &str, &str); 3] = [
         "brave.exe",
         r"BraveSoftware\Brave-Browser\Application",
         "brave://extensions/",
+        "chrome://extensions/",
     ),
     (
         "Edge",
         "msedge.exe",
         r"Microsoft\Edge\Application",
+        "edge://extensions/",
         "edge://extensions/",
     ),
 ];
@@ -58,12 +66,17 @@ pub fn navigateurs() -> Vec<Navigateur> {
         .collect();
     CONNUS
         .into_iter()
-        .filter_map(|(nom, exe, dossier, page)| {
+        .filter_map(|(nom, exe, dossier, page, lancement)| {
             win::app_paths(exe)
                 .into_iter()
                 .chain(bases.iter().map(|b| Path::new(b).join(dossier).join(exe)))
                 .find(|p| p.is_file())
-                .map(|exe| Navigateur { nom, exe, page })
+                .map(|exe| Navigateur {
+                    nom,
+                    exe,
+                    page,
+                    lancement,
+                })
         })
         .collect()
 }
@@ -76,8 +89,13 @@ pub fn lancer_navigateur(nav: &Navigateur, adresse: &str) -> Result<(), String> 
     if !ok {
         return Err(format!("adresse refusée : {adresse}"));
     }
+    let cible = if adresse == nav.page {
+        nav.lancement
+    } else {
+        adresse
+    };
     let mut commande = std::process::Command::new(&nav.exe);
-    commande.arg(adresse);
+    commande.arg(cible);
     {
         use std::os::windows::process::CommandExt as _;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -311,6 +329,16 @@ mod win {
 #[cfg(windows)]
 pub use win::{animations_reduites, erreur, masquer, montrer, visible, Instance};
 
+/// Ports du serveur local. La version de test (pilotée) a les siens, pour tourner à côté de la
+/// vraie application ; le pont MCP et le réveil d'une instance déjà ouverte y regardent aussi.
+pub fn ports() -> std::ops::RangeInclusive<u16> {
+    if cfg!(feature = "driver") {
+        18900..=18909
+    } else {
+        search_server::PORTS
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{dossier_extension, lancer_navigateur, Navigateur};
@@ -321,6 +349,7 @@ mod tests {
             nom: "Chrome",
             exe: "Z:\\nulle part\\chrome.exe".into(),
             page: "chrome://extensions/",
+            lancement: "chrome://extensions/",
         };
         for a in [
             "file:///C:/Windows",

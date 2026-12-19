@@ -7,6 +7,7 @@ pub mod cadre;
 pub mod carte;
 pub mod carte_dessin;
 pub mod commun;
+pub mod didacticiel;
 pub mod entete;
 pub mod extension;
 pub mod fiche;
@@ -201,6 +202,8 @@ pub struct Racine {
     pub selection: BTreeSet<i64>,
     pub lot: Entity<StatutSelect>,
     pub fenetre: Option<Fenetre>,
+    /// Didacticiel ouvert (carte au-dessus de tout, sauf l'écran de lancement).
+    pub didacticiel: Option<didacticiel::Didacticiel>,
     pub entrees: menus::Entrees,
     pub avertissement: Option<SharedString>,
     pub erreur: Option<SharedString>,
@@ -337,6 +340,7 @@ impl Racine {
             selection: BTreeSet::new(),
             lot,
             fenetre: None,
+            didacticiel: None,
             entrees,
             avertissement: avertissement.map(Into::into),
             erreur: None,
@@ -1105,6 +1109,9 @@ impl Racine {
     }
 
     fn touche(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.touche_didacticiel(e, window, cx) {
+            return;
+        }
         if e.keystroke.key == "escape" && self.fenetre.is_some() && !window.has_active_dialog(cx) {
             self.fermer_fenetre(window, cx);
         }
@@ -1321,6 +1328,7 @@ impl Render for Racine {
             )
             .child(self.render_laterale(cx))
             .children(fenetre)
+            .children(self.render_didacticiel(cx))
             .into_any_element()
     }
 }

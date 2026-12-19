@@ -9,7 +9,6 @@ use gpui_kit::*;
 use super::commun::{self, bouton, etiquette, Genre};
 use super::Racine;
 use crate::theme::{self, c};
-use search_core::services::jeton;
 
 use crate::{claude_desktop, ia, systeme};
 
@@ -65,27 +64,15 @@ impl IaVue {
         cx.notify();
     }
 
-    fn jeton(&self) -> Result<String, String> {
-        jeton::charger_ou_creer(&self.dossier).map_err(|e| e.to_string())
-    }
-
-    /// Même format que les autres serveurs HTTP : `npx mcp-remote <adresse> --header Bearer`.
-    /// Sans Node.js, `Search.exe --mcp` fait le même travail.
+    /// `Search.exe --mcp` : le pont lance Search au besoin, trouve son port et lit le jeton.
     fn installer_desktop(&mut self, cx: &mut Context<Self>) {
-        let npx = claude_desktop::npx_present();
-        let entree = if npx {
-            self.jeton()
-                .map(|j| claude_desktop::entree_npx(&self.adresse_mcp(), &j))
-        } else {
-            std::env::current_exe()
-                .map(|exe| claude_desktop::entree_exe(&exe))
-                .map_err(|e| e.to_string())
-        };
+        let entree = std::env::current_exe()
+            .map(|exe| claude_desktop::entree_exe(&exe))
+            .map_err(|e| e.to_string());
         self.message = Some(match entree.and_then(claude_desktop::installer) {
             Ok(f) => format!(
-                "✓ Search ajouté à Claude Desktop ({}){}. Quitte puis rouvre Claude Desktop : « search-clients » apparaît dans ses outils. Search doit être ouvert (ou caché près de l'horloge).",
+                "✓ Search ajouté à Claude Desktop ({}). Quitte complètement Claude Desktop (icône près de l'horloge › Quitter) puis rouvre-le : « search-clients » apparaît dans ses outils. Search s'ouvre tout seul quand Claude en a besoin.",
                 f.display(),
-                if npx { ", via npx mcp-remote avec ton jeton" } else { " (Node.js absent : Search sert lui-même de pont)" }
             )
             .into(),
             Err(e) => format!("✗ Claude Desktop non configuré : {e}").into(),
@@ -108,11 +95,13 @@ impl Render for IaVue {
                 None => "Ni clé ni Claude Code : installe Claude Code (connecté à ton compte) ou ajoute une clé API.".into(),
             },
         };
+        // Même pont que Claude Desktop : marche aussi quand Search est fermé.
         let commande = format!(
-            "claude mcp add --transport http {} {} --header \"Authorization: Bearer {}\"",
+            "claude mcp add --scope user {} -- \"{}\" --mcp",
             claude_desktop::NOM,
-            self.adresse_mcp(),
-            self.jeton().unwrap_or_default()
+            std::env::current_exe()
+                .map(|e| e.display().to_string())
+                .unwrap_or_else(|_| "Search.exe".into())
         );
         let rangee = || div().flex().flex_wrap().gap(px(8.)).mt(px(10.));
         div()
@@ -170,7 +159,7 @@ impl Render for IaVue {
                     .mt(px(8.))
                     .text_size(px(13.5))
                     .text_color(c(theme::MU))
-                    .child(format!("Adresse MCP : {} — Search doit être ouvert (ou caché près de l'horloge).", self.adresse_mcp())),
+                    .child(format!("Adresse MCP : {} — Search s'ouvre tout seul quand Claude en a besoin.", self.adresse_mcp())),
             )
             .children(self.message.clone().map(|m| {
                 div()

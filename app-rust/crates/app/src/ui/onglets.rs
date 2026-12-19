@@ -75,7 +75,7 @@ impl Racine {
             .child(th("Publié", L[4]))
             .child(th("Texte analysé (début)", L[5]));
         let corps = if self.journal.is_empty() {
-            vec![vide("Aucune publication analysée pour le moment. Active l’extension (icône verte) et défile sur Facebook.").into_any_element()]
+            vec![vide("Aucune publication analysée pour le moment. Active l’extension (logo Search en couleur) et défile sur Facebook.").into_any_element()]
         } else {
             self.journal
                 .iter()

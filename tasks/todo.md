@@ -255,3 +255,12 @@ Décisions utilisateur : OpenStreetMap ; lecture du site du commerce pour les co
 ## Version 5.1.2 publiée (2026-12-19, demande utilisateur)
 - [x] Version 5.1.2 (Cargo.toml + Packager.toml), commit 67a5969 poussé ; `publier.ps1` : tests, installateurs signés, Release GitHub v5.1.2 « Latest » avec `latest.json` (vérifié : le manifeste annonce 5.1.2).
 - [ ] Mise à jour 5.1.1 → 5.1.2 depuis le bouton « Mises à jour » à valider par l'utilisateur sur son PC.
+
+## Boutons IA remis dans Mon profil (2026-12-19, demande utilisateur)
+- [x] Corriger / Améliorer / Générer avec l'IA de nouveau sous « Modèle de message » ; l'IA reçoit les compétences, projets et liens du type affiché. Vérifié au pilote ; fmt / clippy / tests OK. Pas encore publié (après 5.1.2).
+
+### Didacticiel, logo de l'extension, Brave, MCP (2026-12-19, demande utilisateur — pas encore publié)
+- [x] Didacticiel (`ui/didacticiel.rs`) : 8 cartes (bienvenue, extension, liens de recherche, annonces, répondre, Mon profil, et aussi, c'est parti), la page concernée s'affiche derrière ; ← → Entrée Échap ; « Passer le didacticiel ». Clé `didacticiel_vu`. Nouveaux : après « Créer mon profil », puis l'extension. Anciens utilisateurs : une fois au premier démarrage après la mise à jour. « Revoir le didacticiel » dans Sauvegarde › Outils. Vérifié au pilote (ancien utilisateur, relance sans didacticiel, installation neuve).
+- [x] Extension 3.8 : icônes on/off = logo de Search (tuile sombre ; gris = pause). Textes « icône verte » mis à jour.
+- [x] Brave : `brave://extensions/` affiché, `chrome://extensions/` passé à brave.exe (Brave ignore « brave:// » reçu en ligne de commande). Test isolé non concluant (onglets illisibles) : **à confirmer par l'utilisateur**.
+- [x] MCP : journal de Claude = 32 connexions `npx mcp-remote http://127.0.0.1:8777/mcp`, ECONNREFUSED fatal quand Search était fermé au démarrage de Claude. Désormais toujours le pont `Search.exe --mcp` (lance Search détaché de Claude, sans ses tubes, hors de son job ; trouve le port ; lit le jeton). Ancienne entrée réparée seule au démarrage de Search (`.bak`). Commande Claude Code via le pont. Ports de test partagés (`systeme::ports()`). Vérifié : Search fermé → lancé, 6 outils ; Search reste ouvert après l'arrêt du pont ; déjà ouvert → 0,2 s.

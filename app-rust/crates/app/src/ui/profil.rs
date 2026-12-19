@@ -12,7 +12,9 @@ use search_core::services::photo;
 use serde_json::{json, Map, Value};
 
 use super::commun::{self, bouton, etiquette, parse_float_js, parse_int_js, Genre};
+use super::ia_boutons::{self, EtatIa};
 use super::Racine;
+use crate::ia;
 
 const CHAMPS: [(&str, &str, &str, usize); 2] = [
     (
@@ -98,6 +100,7 @@ pub struct ProfilVue {
     dossier: std::path::PathBuf,
     photo: String,
     erreur_photo: Option<SharedString>,
+    ia: EtatIa,
     initial: Vec<String>,
     _abonnements: Vec<Subscription>,
 }
@@ -221,6 +224,7 @@ impl ProfilVue {
             photo: texte(&moi_photo, "photo"),
             dossier,
             erreur_photo: None,
+            ia: EtatIa::default(),
             initial: Vec::new(),
             _abonnements: abonnements,
         };
@@ -365,9 +369,10 @@ impl ProfilVue {
                 r.modifier_config(patch, window, cx);
                 r.oublier_brouillon_profil();
                 match retour {
-                    // Premier lancement : on enchaîne sur l'installation de l'extension.
+                    // Premier lancement : didacticiel, puis installation de l'extension.
                     _ if premier => {
-                        r.ouvrir_extension(window, cx);
+                        r.fermer_sans_question(window, cx);
+                        r.ouvrir_didacticiel(true, window, cx);
                         r.lancer_transition(super::Transition::Profil, cx);
                     }
                     Some((id, liste)) => r.ouvrir_fiche(id, liste, window, cx),
@@ -421,6 +426,15 @@ impl Render for ProfilVue {
             .child(div().mt(px(18.)).child(commun::titre(format!("Modèle de message — {}", self.cur))))
             .child(commun::ext("Sans réglage, le modèle de sa famille est utilisé : mariage, créateur (gaming, YouTube…), pro (entreprise, événement…) ou créatif (clip, film…). Variables : {prenom} {projet} {projet_tu} {lieu} {nom} {metier} {competences} {projets} {liens} {tarif}"))
             .child(div().mt(px(8.)).child(Textarea::new(&self.modele)))
+            .child(ia_boutons::barre(
+                "profil",
+                &self.ia,
+                self.modele.clone(),
+                |v: &mut Self| &mut v.ia,
+                Self::demander_ia,
+                Self::ouvrir_reglages_ia,
+                cx,
+            ))
             .child(
                 div().flex().mt(px(12.)).child(
                     bouton("rst", "Modèle par défaut de ce type", Genre::Sobre).on_click(cx.listener(
@@ -633,5 +647,60 @@ impl ProfilVue {
                         ),
                     }),
             )
+    }
+}
+
+impl ProfilVue {
+    /// Profil donné à l'IA : nom et métier, plus compétences, projets et liens du type affiché.
+    fn profil_ia(&self, cx: &App) -> ia::Profil {
+        let champ = |k: &str| {
+            self.champs
+                .iter()
+                .find(|(c, _)| *c == k)
+                .map(|(_, ch)| ch.valeur(cx))
+                .unwrap_or_default()
+        };
+        let du_type = |k: &str| {
+            self.par_type
+                .iter()
+                .find(|p| p.cle == k)
+                .map(|p| p.champ.read(cx).value().to_string())
+                .unwrap_or_default()
+        };
+        ia::Profil {
+            nom: champ("nom"),
+            metier: champ("metier"),
+            competences: du_type("competences"),
+            projets: du_type("projets"),
+            liens: du_type("liens"),
+        }
+    }
+
+    fn demander_ia(&mut self, action: ia::Action, window: &mut Window, cx: &mut Context<Self>) {
+        let demande = ia::Demande {
+            action,
+            cible: ia::Cible::Modele,
+            type_video: self.cur.clone(),
+            texte: self.modele.read(cx).value().to_string(),
+            profil: self.profil_ia(cx),
+        };
+        let cle = ia::moteur(&self.dossier);
+        let champ = self.modele.clone();
+        ia_boutons::lancer(
+            self,
+            |v: &mut Self| &mut v.ia,
+            champ,
+            cle,
+            demande,
+            window,
+            cx,
+        );
+    }
+
+    fn ouvrir_reglages_ia(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let racine = self.racine.clone();
+        window.defer(cx, move |w, cx| {
+            let _ = racine.update(cx, |r, cx| r.ouvrir_ia(w, cx));
+        });
     }
 }

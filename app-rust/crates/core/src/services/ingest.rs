@@ -116,7 +116,7 @@ impl Activite {
 pub const HORS_VIDEO: &str = "offre d'emploi hors vidéo";
 
 /// Version de l'extension livrée avec cette version de Search (`Extension_Navigateur/manifest.json`).
-pub const VERSION_EXTENSION: &str = "3.7";
+pub const VERSION_EXTENSION: &str = "3.8";
 
 /// Vrai si la version `v` annoncée par l'extension est au moins [`VERSION_EXTENSION`].
 /// Une version vide (extension trop ancienne pour l'annoncer) ou illisible n'est pas à jour.

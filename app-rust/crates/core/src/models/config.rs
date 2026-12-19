@@ -294,6 +294,10 @@ pub const TAUX_DEFAUT: f64 = 1.08;
 /// (Mon profil s'ouvre alors au démarrage et ne peut pas être fermé).
 pub const PROFIL_A_CREER: &str = "profil_a_creer";
 
+/// Ajout 2026-12-19 : vrai une fois le didacticiel terminé ou passé (il ne revient plus tout
+/// seul ; « Revoir le didacticiel » dans Sauvegarde › Outils).
+pub const DIDACTICIEL_VU: &str = "didacticiel_vu";
+
 fn liste(mots: &[&str]) -> Value {
     Value::Array(
         mots.iter()

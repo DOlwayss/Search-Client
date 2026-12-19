@@ -395,6 +395,9 @@ impl Render for SauvegardeVue {
                     .child(bouton("csv", "Exporter les annonces en CSV…", Genre::Sobre).on_click(cx.listener(|t, _, w, cx| t.exporter_csv(w, cx))))
                     .child(bouton("ext", "Installer l'extension du navigateur…", Genre::Sobre).on_click(cx.listener(|t, _, w, cx| {
                         let _ = t.racine.update(cx, |r, cx| r.ouvrir_extension(w, cx));
+                    })))
+                    .child(bouton("dida", "Revoir le didacticiel", Genre::Sobre).on_click(cx.listener(|t, _, w, cx| {
+                        let _ = t.racine.update(cx, |r, cx| r.ouvrir_didacticiel(false, w, cx));
                     }))),
             )
             .child(div().mt(px(18.)).child(commun::titre("Recommencer à zéro")))

@@ -16,7 +16,7 @@ fn trouver_port(lancer: bool) -> Option<u16> {
         .ok()?;
     let chercher = || {
         rt.block_on(async {
-            for port in search_server::PORTS {
+            for port in crate::systeme::ports() {
                 if search_server::version_sur(port).await.as_deref() == Some(search_server::VERSION)
                 {
                     return Some(port);
@@ -31,19 +31,41 @@ fn trouver_port(lancer: bool) -> Option<u16> {
     if !lancer {
         return None;
     }
-    let exe = std::env::current_exe().ok()?;
-    if let Err(e) = std::process::Command::new(exe).spawn() {
+    if let Err(e) = lancer_search() {
         tracing::error!("lancement de Search pour MCP impossible : {e}");
         return None;
     }
     let debut = Instant::now();
-    while debut.elapsed() < Duration::from_secs(25) {
+    while debut.elapsed() < Duration::from_secs(45) {
         std::thread::sleep(Duration::from_millis(500));
         if let Some(p) = chercher() {
             return Some(p);
         }
     }
     None
+}
+
+/// Lance Search à part : sans les tubes du pont (sinon Search garde ouverts ceux de Claude) et
+/// hors du groupe de processus de Claude (sinon quitter Claude ferme aussi Search).
+fn lancer_search() -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt as _;
+    use std::process::{Command, Stdio};
+    const DETACHED_PROCESS: u32 = 0x0000_0008;
+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+    let exe = std::env::current_exe()?;
+    let lancer = |drapeaux: u32| {
+        Command::new(&exe)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(drapeaux)
+            .spawn()
+            .map(|_| ())
+    };
+    let detache = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP;
+    // Sortir du « job » de Claude n'est pas toujours permis : on réessaie sans.
+    lancer(detache | CREATE_BREAKAWAY_FROM_JOB).or_else(|_| lancer(detache))
 }
 
 fn relayer(
