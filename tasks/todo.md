@@ -251,3 +251,7 @@ Décisions utilisateur : OpenStreetMap ; lecture du site du commerce pour les co
 - [x] Boutons IA retirés de Mon profil (ils restent dans la fiche ; à remettre ailleurs plus tard, `Cible::Modele` gardé). L'IA de la fiche utilise les compétences / projets / liens du type de message choisi.
 - [x] `messages::champ_du_type` + test (type propre, type non réglé, type vidé) ; vérifié au pilote sur une copie (changement de type dans la fiche, indépendance des types dans Mon profil, enregistrement : seul `competences_types.Clip` écrit) ; fmt / clippy / tests OK.
 - Limite : les outils MCP (Claude Desktop) « modifier le profil » changent les textes généraux, donc seulement les types pas encore réglés à part.
+
+## Version 5.1.2 publiée (2026-12-19, demande utilisateur)
+- [x] Version 5.1.2 (Cargo.toml + Packager.toml), commit 67a5969 poussé ; `publier.ps1` : tests, installateurs signés, Release GitHub v5.1.2 « Latest » avec `latest.json` (vérifié : le manifeste annonce 5.1.2).
+- [ ] Mise à jour 5.1.1 → 5.1.2 depuis le bouton « Mises à jour » à valider par l'utilisateur sur son PC.
