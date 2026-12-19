@@ -109,6 +109,90 @@ pub fn domaine_video(source: &str, n: &str) -> bool {
         && !crate::engine::text::a_mot(&n, HORS_METIER_VIDEO)
 }
 
+/// Exclusion (ajout 2026-12-19, demande utilisateur) : un monteur ou un vidéaste qui cherche
+/// lui-même des clients (« Ya pas des clients qui ont besoin de montage ?? »).
+pub const PRESTATAIRE: &str = "prestataire qui cherche des clients";
+
+/// Exclusion (ajout 2026-12-19, demande utilisateur) : la personne cherche un autre métier que
+/// la vidéo (« un gestionnaire pour ma chaîne YouTube »).
+pub const AUTRE_METIER: &str = "autre métier que la vidéo (gestion de chaîne, réseaux…)";
+
+/// Formulations d'un prestataire qui cherche du travail (forme normalisée, début de mot).
+const CHERCHE_CLIENTS: &[&str] = &[
+    "des clients",
+    "de clients",
+    "nouveaux clients",
+    "nouveau client",
+    "qui a besoin d un monteur",
+    "qui a besoin d une monteuse",
+    "qui a besoin d un videaste",
+    "qui a besoin de montage",
+    "qui ont besoin de montage",
+    "qui ont besoin d un monteur",
+    "qui aurait besoin d un monteur",
+    "qui aurait besoin de montage",
+    "qui veut un monteur",
+    "je suis monteur",
+    "je suis monteuse",
+    "je suis disponible",
+    "je suis dispo",
+    "je prends des commandes",
+    "commandes ouvertes",
+    "looking for clients",
+    "looking for work",
+    "hire me",
+    "open for commissions",
+];
+
+/// Métiers voisins qui ne font pas de vidéo (gestion d'une chaîne ou de réseaux sociaux).
+const AUTRES_METIERS: &[&str] = &[
+    "gestionnaire",
+    "community manager",
+    "social media manager",
+    "moderateur",
+    "moderatrice",
+    "gerer ma chaine",
+    "gerer mes chaines",
+    "gerer mes reseaux",
+    "gestion de ma chaine",
+    "gestion de mes reseaux",
+    "manager pour ma chaine",
+];
+
+/// Mots qui disent qu'il faut bien faire de la vidéo : avec eux, un métier voisin ne suffit pas
+/// à écarter la demande (« un gestionnaire et un monteur pour ma chaîne »).
+const FAIRE_VIDEO: &[&str] = &[
+    "monteur",
+    "monteuse",
+    "montage",
+    "videaste",
+    "cameraman",
+    "cadreur",
+    "cadreuse",
+    "tournage",
+    "tourner",
+    "filmer",
+    "realisat",
+    "captation",
+    "motion design",
+    "post production",
+    "etalonn",
+];
+
+/// Publication à écarter alors qu'elle parle de vidéo et contient une demande : prestataire qui
+/// cherche des clients, ou demande d'un autre métier. `n` : texte normalisé.
+pub fn hors_demande(n: &str) -> Option<&'static str> {
+    let n = n.split_whitespace().collect::<Vec<_>>().join(" ");
+    let a = |mots: &[&str]| crate::engine::text::a_mot(&n, mots);
+    if a(CHERCHE_CLIENTS) {
+        Some(PRESTATAIRE)
+    } else if a(AUTRES_METIERS) && !a(FAIRE_VIDEO) {
+        Some(AUTRE_METIER)
+    } else {
+        None
+    }
+}
+
 /// Vocabulaire vidéo obligatoire (`veille_clients.py:87`).
 pub const MOTS_VIDEO: &[&str] = &[
     "videaste",
@@ -273,6 +357,40 @@ mod tests {
     }
 
     #[test]
+    fn prestataire_et_autre_metier_ecartes() {
+        let n = |t: &str| normaliser(t);
+        // Les deux publications signalées par l'utilisateur (X, 18/12).
+        assert_eq!(
+            hors_demande(&n("Ya pas des clients qui ont besoin de montage ??")),
+            Some(PRESTATAIRE)
+        );
+        assert_eq!(
+            hors_demande(&n(
+                "Bonjour à tous\nJe cherche un gestionnaire pour ma chaîne YouTube et un gestionnaire pour ma chaîne TikTok\nOu quelqu'un qui fait les deux"
+            )),
+            Some(AUTRE_METIER)
+        );
+        assert_eq!(
+            hors_demande(&n("Je suis monteuse, dispo pour vos vidéos YouTube")),
+            Some(PRESTATAIRE)
+        );
+        assert_eq!(
+            hors_demande(&n("Community manager cherché pour notre chaîne YouTube")),
+            Some(AUTRE_METIER)
+        );
+        // De vraies demandes restent gardées.
+        for t in [
+            "Je cherche un monteur pour ma chaîne YouTube",
+            "Je cherche un gestionnaire et un monteur pour ma chaîne YouTube",
+            "On se marie en juin à Bordeaux, quelqu'un connaît un vidéaste ?",
+            "Besoin d'un monteur pour des missions régulières",
+            "Je recherche un vidéaste pour filmer mon mariage",
+        ] {
+            assert_eq!(hors_demande(&n(t)), None, "{t}");
+        }
+    }
+
+    #[test]
     fn tailles_conformes_au_python() {
         assert_eq!(MOTS_DEMANDE.len(), 19);
         assert_eq!(MOTS_VIDEO.len(), 21);
@@ -289,6 +407,9 @@ mod tests {
             MOTS_EVENT,
             MOTS_CLIENT,
             MOTS_OFFRE,
+            CHERCHE_CLIENTS,
+            AUTRES_METIERS,
+            FAIRE_VIDEO,
         ] {
             for mot in liste {
                 assert_eq!(&normaliser(mot), mot, "« {mot} » n'est pas normalisé");

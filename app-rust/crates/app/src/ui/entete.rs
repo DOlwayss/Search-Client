@@ -88,6 +88,7 @@ fn entree_nav(
         .id(id)
         .role(Role::Button)
         .aria_label(libelle)
+        .relative()
         .flex_none()
         .h(px(40.))
         .w_full()
@@ -330,9 +331,11 @@ impl Racine {
                 Onglet::Activite => ("nav-activite", "icons/s-activity.svg", "Activité"),
                 Onglet::Bilan => ("nav-bilan", "icons/s-chart-column.svg", "Bilan"),
             };
-            entree_nav(id, chemin, libelle, o == self.onglet, None, ouverte).on_click(
-                cx.listener(move |this, _, window, cx| this.changer_onglet(o, window, cx)),
-            )
+            entree_nav(id, chemin, libelle, o == self.onglet, None, ouverte)
+                .child(self.repere(id))
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.changer_onglet(o, window, cx)),
+                )
         });
         let panneau = div()
             .id("laterale")
@@ -411,6 +414,7 @@ impl Racine {
                     None,
                     ouverte,
                 )
+                .child(self.repere("nav-ia"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.replier_laterale();
                     this.ouvrir_ia(window, cx)
@@ -425,6 +429,7 @@ impl Racine {
                     Some(etat_ext.couleur()),
                     ouverte,
                 )
+                .child(self.repere("nav-extension"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.replier_laterale();
                     this.ouvrir_extension(window, cx)
@@ -439,6 +444,7 @@ impl Racine {
                     None,
                     ouverte,
                 )
+                .child(self.repere("nav-sauvegarde"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.replier_laterale();
                     this.ouvrir_sauvegarde(None, window, cx)
@@ -453,6 +459,7 @@ impl Racine {
                     None,
                     ouverte,
                 )
+                .child(self.repere("nav-mise-a-jour"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.replier_laterale();
                     this.ouvrir_mise_a_jour(window, cx)
@@ -550,6 +557,8 @@ impl Racine {
             .child(
                 div()
                     .id("pastille-ext")
+                    .relative()
+                    .child(self.repere("ext-pastille"))
                     .role(Role::Button)
                     .aria_label("Extension du navigateur")
                     .flex()
@@ -640,6 +649,8 @@ impl Racine {
             .child(
                 commun::avatar(photo, &initiale, 40.)
                     .id("moi")
+                    .relative()
+                    .child(self.repere("avatar"))
                     .role(Role::Button)
                     .aria_label("Mon profil")
                     .cursor_pointer()
@@ -932,6 +943,8 @@ impl Racine {
     /// Filtres du tableau (pilules avec compteurs).
     pub(super) fn render_filtres(&self, cx: &mut Context<Self>) -> impl IntoElement {
         div()
+            .relative()
+            .child(self.repere("filtres"))
             .flex()
             .flex_wrap()
             .gap(px(6.))

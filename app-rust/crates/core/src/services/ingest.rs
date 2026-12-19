@@ -11,7 +11,7 @@ use chrono::NaiveDateTime;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::engine::lexique::domaine_video;
+use crate::engine::lexique::{domaine_video, hors_demande};
 use crate::engine::rules::{Regles, AUCUN_TYPE, SEUIL_SCORE};
 use crate::engine::score::evaluer;
 use crate::engine::tarifs::extraire_tarif;
@@ -159,6 +159,8 @@ pub fn analyser(
     let url = py::texte_ou_vide(d, "url");
     let exclu = if !url.is_empty() && !domaine_video(&source_de(&url, true), &n) {
         HORS_VIDEO.to_string()
+    } else if let Some(r) = hors_demande(&n) {
+        r.to_string()
     } else {
         regles.exclu(&n)
     };
@@ -283,6 +285,10 @@ pub fn ajouter(
         // Offre d'un site d'emploi sans mot propre à la vidéo : refusée ici aussi, quelle que
         // soit la version de l'extension (avant 3.5, l'analyse ne connaissait pas le site).
         HORS_VIDEO.to_string()
+    } else if let Some(r) = hors_demande(&n).filter(|_| scan) {
+        // Prestataire qui cherche des clients, ou autre métier : seulement pour ce que l'extension
+        // trouve seule (un lien ajouté à la main est gardé).
+        r.to_string()
     } else {
         regles.exclu(&n)
     };

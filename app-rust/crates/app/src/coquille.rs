@@ -256,10 +256,8 @@ impl Coquille {
         } else {
             // Ouverture habituelle : court écran de lancement pendant le chargement des données.
             racine.update(cx, |r, cx| r.lancer_transition(Transition::Demarrage, cx));
-            // Déjà utilisateur avant le didacticiel (mise à jour) : il s'affiche une fois.
-            if !config.booleen(search_core::models::config::DIDACTICIEL_VU) {
-                racine.update(cx, |r, cx| r.ouvrir_didacticiel(false, window, cx));
-            }
+            // Après une mise à jour : les nouveautés du didacticiel (ou tout, s'il n'a jamais été vu).
+            racine.update(cx, |r, cx| r.didacticiel_au_demarrage(window, cx));
         }
         Ok(Some(Ecran::Principal(racine)))
     }

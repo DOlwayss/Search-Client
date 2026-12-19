@@ -294,9 +294,11 @@ pub const TAUX_DEFAUT: f64 = 1.08;
 /// (Mon profil s'ouvre alors au démarrage et ne peut pas être fermé).
 pub const PROFIL_A_CREER: &str = "profil_a_creer";
 
-/// Ajout 2026-12-19 : vrai une fois le didacticiel terminé ou passé (il ne revient plus tout
-/// seul ; « Revoir le didacticiel » dans Sauvegarde › Outils).
-pub const DIDACTICIEL_VU: &str = "didacticiel_vu";
+/// Ajout 2026-12-19 : version de Search dont le didacticiel a été vu (terminé ou passé). Après
+/// une mise à jour, seules les étapes ajoutées depuis cette version sont montrées ; absente, tout
+/// le didacticiel (« Revoir le didacticiel » dans Sauvegarde › Outils). Remplace `didacticiel_vu`
+/// (5.1.3), ignorée : le didacticiel refait est montré une fois à tous.
+pub const DIDACTICIEL_VERSION: &str = "didacticiel_version";
 
 fn liste(mots: &[&str]) -> Value {
     Value::Array(

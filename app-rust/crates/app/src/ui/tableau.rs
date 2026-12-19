@@ -307,7 +307,14 @@ impl Racine {
             .when(onglet != Onglet::Liens, |d| {
                 d.child(div().flex_none().w(px(3.)))
             })
-            .children(colonnes.iter().map(|k| k.entete()));
+            .children(colonnes.iter().map(|k| {
+                let e = k.entete();
+                if matches!(k, Col::Contact | Col::Lien) {
+                    e.relative().child(self.repere("col-lien"))
+                } else {
+                    e
+                }
+            }));
         let n = match onglet {
             Onglet::Liens => self.liens_affiches().count(),
             _ => self.visibles.len(),
@@ -891,7 +898,9 @@ impl Racine {
                     .flex_wrap()
                     .items_center()
                     .gap(px(12.))
-                    .when(!sites.is_empty(), |d| d.child(menu))
+                    .when(!sites.is_empty(), |d| {
+                        d.child(div().relative().child(menu).child(self.repere("site-liens")))
+                    })
                     .when_some(choix, |d, site| {
                         d.child(
                             commun::bouton(

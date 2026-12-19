@@ -183,6 +183,8 @@ impl Racine {
     pub(super) fn render_menus(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let vue = cx.entity();
         div()
+            .relative()
+            .child(self.repere("menus"))
             .flex()
             .flex_wrap()
             .items_center()

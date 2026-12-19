@@ -21,7 +21,7 @@ pub mod profil;
 pub mod sauvegarde;
 pub mod tableau;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -204,6 +204,8 @@ pub struct Racine {
     pub fenetre: Option<Fenetre>,
     /// Didacticiel ouvert (carte au-dessus de tout, sauf l'écran de lancement).
     pub didacticiel: Option<didacticiel::Didacticiel>,
+    /// Position à l'écran des éléments que le didacticiel montre (relevée à chaque image).
+    pub reperes: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     pub entrees: menus::Entrees,
     pub avertissement: Option<SharedString>,
     pub erreur: Option<SharedString>,
@@ -341,6 +343,7 @@ impl Racine {
             lot,
             fenetre: None,
             didacticiel: None,
+            reperes: Rc::default(),
             entrees,
             avertissement: avertissement.map(Into::into),
             erreur: None,
@@ -1328,7 +1331,7 @@ impl Render for Racine {
             )
             .child(self.render_laterale(cx))
             .children(fenetre)
-            .children(self.render_didacticiel(cx))
+            .children(self.render_didacticiel(window, cx))
             .into_any_element()
     }
 }
