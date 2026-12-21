@@ -283,3 +283,4 @@ Décisions utilisateur : OpenStreetMap ; lecture du site du commerce pour les co
 - [x] Fluidité : écran principal en cache, fond animé dessiné seul par la coquille, rien redessiné fenêtre cachée/réduite, état de l'extension lu sans copier le journal.
 - [x] Didacticiel : 2 étapes « 5.1.5 » ciblées (icône Mises à jour, croix de la fenêtre). Vérifié au pilote.
 - [ ] À valider par l'utilisateur : extension 3.9 rechargée (plus de voile), mise à jour 5.1.4 → 5.1.5, Claude Desktop au démarrage de Windows (Search invisible).
+- [x] **Publié en 5.1.5** (2026-12-21) : commit 9a57c9c poussé, Release v5.1.5 (Latest, signée) avec `latest.json` = 5.1.5, installateurs NSIS et MSI.
