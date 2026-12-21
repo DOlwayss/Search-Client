@@ -101,3 +101,10 @@
 - **Erreur (3 fois)** : `r(qr{(...)}, "$1…")` — la chaîne entre guillemets est évaluée avant la recherche, `$1` y est vide : le texte capturé disparaît (CHAMPS vidé, `let abonnements = vec![` perdu, bouton « Installer l'extension » supprimé). Deux fois le compilateur l'a vu, la troisième non (code valide).
 - **Règle** : pour garder le texte trouvé, utiliser un remplacement littéral sans capture (réécrire le texte), ou `s/…/…$1…/` direct ; après chaque script, relire le `git diff` des zones touchées, pas seulement la compilation.
 - **Rechute (2026-12-19, 4e fois)** : `"\${1}"` dans une chaîne passée à une fonction reste écrit tel quel. **Règle définitive : plus de scripts Perl à capture pour du code Rust ; utiliser l'outil Edit** (ancre exacte), Perl seulement pour un remplacement sans capture.
+
+## 28. Perl encore : délimiteur `|` dans un motif qui contient `|` (2026-12-21)
+- **Erreur (5e fois avec Perl)** : `s|…\|…|…|` sur `content.js` et `manifest.json` ; le motif contenait des `|` d'expression régulière JavaScript → remplacement inséré au mauvais endroit dans les deux fichiers (vu au `grep`, fichiers restaurés par `git checkout`).
+- **Règle définitive** : aucun remplacement Perl/sed multi-lignes sur un fichier du projet. Outil **Edit** (ancre exacte) pour tout changement ; `sed -i` seulement pour une ligne entière sans caractère spécial, et relire le `git diff`.
+
+## 29. Un filtre se valide sur la base réelle, pas seulement sur des exemples (2026-12-21)
+- Le filtre « prestataires » de 5.1.4 passait ses tests mais laissait passer les monteurs qui publient « tags : recherche monteur ». Les publications **ignorées par l'utilisateur** dans `veille.db` (copie) sont la meilleure liste d'exemples ; après le changement, balayer toute la copie de la base et vérifier qu'aucune annonce « À contacter » ni offre d'emploi n'est écartée.

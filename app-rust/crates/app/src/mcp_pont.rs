@@ -55,7 +55,9 @@ fn lancer_search() -> std::io::Result<()> {
     const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
     let exe = std::env::current_exe()?;
     let lancer = |drapeaux: u32| {
+        // En arrière-plan : quand Claude démarre avec Windows, Search ne doit pas s'afficher.
         Command::new(&exe)
+            .arg(crate::ARRIERE_PLAN)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())

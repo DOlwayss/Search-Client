@@ -265,6 +265,12 @@ mod win {
         unsafe { IsWindowVisible(hwnd as _) != 0 }
     }
 
+    /// Fenêtre affichée et pas réduite dans la barre des tâches : ce qu'elle montre se voit.
+    pub fn a_l_ecran(hwnd: isize) -> bool {
+        // SAFETY : idem.
+        unsafe { IsWindowVisible(hwnd as _) != 0 && IsIconic(hwnd as _) == 0 }
+    }
+
     pub fn animations_reduites() -> bool {
         let mut actif: i32 = 1;
         // SAFETY : SPI_GETCLIENTAREAANIMATION écrit un BOOL dans `actif`.
@@ -327,7 +333,7 @@ mod win {
 }
 
 #[cfg(windows)]
-pub use win::{animations_reduites, erreur, masquer, montrer, visible, Instance};
+pub use win::{a_l_ecran, animations_reduites, erreur, masquer, montrer, visible, Instance};
 
 /// Ports du serveur local. La version de test (pilotée) a les siens, pour tourner à côté de la
 /// vraie application ; le pont MCP et le réveil d'une instance déjà ouverte y regardent aussi.

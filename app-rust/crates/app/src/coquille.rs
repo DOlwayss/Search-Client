@@ -1,6 +1,13 @@
 //! Fenêtre unique de l'application : assistant de premier lancement ou écran principal,
-//! icône de la zone de notification et cycle de vie (D2 : masquage si l'extension est en
-//! marche, arrêt après 180 s sans signal quand la fenêtre est masquée).
+//! icône de la zone de notification et cycle de vie.
+//!
+//! Fermer la fenêtre la cache dans la zone de notification (demande utilisateur 2026-12-21,
+//! remplace D2 « quitter si l'extension n'est pas en marche » et l'arrêt après 180 s) : seul
+//! « Quitter » du menu de l'icône arrête Search.
+//!
+//! Lancé par Claude (`--arriere-plan`, pont MCP) : ni fenêtre ni icône, pour que Search ne
+//! semble pas s'ouvrir au démarrage de Windows ; arrêt après 180 s sans requête ni extension.
+//! Dès que l'utilisateur ouvre Search, il devient une instance ordinaire.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -14,8 +21,10 @@ use search_core::services::etat::{Etat, Evenement};
 use search_server::{Demarrage, Occupant, Serveur};
 
 use crate::systeme;
+use crate::theme::{self, c};
 use crate::ui::assistant::Assistant;
-use crate::ui::{Racine, Transition};
+use crate::ui::fond::Fond;
+use crate::ui::{Montree, Racine, Transition};
 use crate::TITRE;
 
 /// Fréquence de la vérification d'inactivité quand la fenêtre est masquée.
@@ -34,13 +43,23 @@ pub struct Coquille {
     hwnd: Option<isize>,
     etat: Rc<RefCell<Option<Arc<Etat>>>>,
     _serveur: Option<Serveur>,
-    _icone: Option<tray_icon::TrayIcon>,
+    icone: Option<tray_icon::TrayIcon>,
+    tx_icone: async_channel::Sender<String>,
+    /// Lancé par Claude et jamais encore montré : sans icône, arrêt quand plus rien ne sert.
+    arriere_plan: bool,
+    lance: Instant,
     /// Vrai après l'assistant de premier lancement : la fenêtre « Extension Chrome » s'ouvre ensuite.
     premier_lancement: bool,
     _taches: Vec<Task<()>>,
+    _abonnements: Vec<Subscription>,
 }
 
-pub fn ouvrir(donnees: PathBuf, rt: Arc<tokio::runtime::Runtime>, cx: &mut App) {
+pub fn ouvrir(
+    donnees: PathBuf,
+    rt: Arc<tokio::runtime::Runtime>,
+    arriere_plan: bool,
+    cx: &mut App,
+) {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
             None,
@@ -56,30 +75,27 @@ pub fn ouvrir(donnees: PathBuf, rt: Arc<tokio::runtime::Runtime>, cx: &mut App) 
             traffic_light_position: None,
         }),
         app_owns_titlebar_drag: true,
+        show: !arriere_plan,
+        focus: !arriere_plan,
         ..Default::default()
     };
     gpui_kit::open_window(options, cx, move |window, cx| {
         let etat: Rc<RefCell<Option<Arc<Etat>>>> = Rc::default();
-        let etat_fermeture = etat.clone();
         window.on_window_should_close(cx, move |window, cx| {
-            // Fermer = masquer si l'extension est en marche (D2), sinon quitter.
-            let en_marche = etat_fermeture
-                .borrow()
-                .as_ref()
-                .is_some_and(|e| e.activite().extension_en_marche(Instant::now()));
+            // Fermer = cacher dans la zone de notification ; « Quitter » de l'icône arrête Search.
             match systeme::hwnd(window) {
-                Some(h) if en_marche => {
-                    tracing::info!("fenêtre masquée : l'extension est en marche");
+                Some(h) => {
+                    tracing::info!("fenêtre cachée dans la zone de notification");
                     systeme::masquer(h);
                     false
                 }
-                _ => {
+                None => {
                     cx.quit();
                     true
                 }
             }
         });
-        cx.new(|cx| Coquille::new(donnees, rt, etat, window, cx))
+        cx.new(|cx| Coquille::new(donnees, rt, etat, arriere_plan, window, cx))
     })
     .detach_and_log_err(cx);
 }
@@ -89,17 +105,11 @@ impl Coquille {
         donnees: PathBuf,
         rt: Arc<tokio::runtime::Runtime>,
         etat: Rc<RefCell<Option<Arc<Etat>>>>,
+        arriere_plan: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let (tx_icone, rx_icone) = async_channel::unbounded();
-        let icone = match systeme::creer_icone(tx_icone) {
-            Ok(i) => Some(i),
-            Err(e) => {
-                tracing::warn!("icône de notification indisponible : {e:#}");
-                None
-            }
-        };
+        let (tx_icone, rx_icone) = async_channel::unbounded::<String>();
         let mut taches = Vec::new();
         taches.push(cx.spawn_in(window, async move |this, cx| {
             while let Ok(id) = rx_icone.recv().await {
@@ -117,12 +127,29 @@ impl Coquille {
         }));
         taches.push(cx.spawn(async move |this, cx| loop {
             cx.background_executor().timer(VEILLE).await;
-            let Ok(quitter) = this.update(cx, |this, _| this.inactif()) else {
+            let Ok(quitter) = this.update(cx, |this, _| this.veille()) else {
                 break;
             };
             if quitter {
-                tracing::info!("fenêtre masquée et aucun signal depuis 180 s : arrêt");
+                tracing::info!("lancé en arrière-plan, aucune requête depuis 180 s : arrêt");
                 cx.update(|cx| cx.quit());
+                break;
+            }
+        }));
+        // Fond animé : seule la coquille est redessinée (l'écran principal est gardé en cache),
+        // et rien du tout quand la fenêtre est cachée ou réduite.
+        taches.push(cx.spawn(async move |this, cx| loop {
+            cx.background_executor()
+                .timer(Duration::from_millis(crate::ui::fond::CADENCE_MS))
+                .await;
+            let fini = this
+                .update(cx, |this, cx| {
+                    if this.fond_a_animer(cx) {
+                        cx.notify();
+                    }
+                })
+                .is_err();
+            if fini {
                 break;
             }
         }));
@@ -134,10 +161,19 @@ impl Coquille {
             hwnd: systeme::hwnd(window),
             etat,
             _serveur: None,
-            _icone: icone,
+            icone: None,
+            tx_icone,
+            arriere_plan,
+            lance: Instant::now(),
             premier_lancement: false,
             _taches: taches,
+            _abonnements: Vec::new(),
         };
+        if arriere_plan {
+            tracing::info!("lancé en arrière-plan (Claude) : ni fenêtre ni icône");
+        } else {
+            this.mettre_icone();
+        }
         if search_core::services::migration::est_vierge(&this.donnees) {
             let vue = cx.entity().downgrade();
             let donnees = this.donnees.clone();
@@ -155,15 +191,47 @@ impl Coquille {
         }
     }
 
-    /// Vrai si la fenêtre est masquée et que plus rien ne donne signe de vie (P04).
-    fn inactif(&self) -> bool {
-        let masquee = self.hwnd.is_some_and(|h| !systeme::visible(h));
-        masquee
-            && self
-                .etat
-                .borrow()
-                .as_ref()
-                .is_some_and(|e| e.activite().inactive(None, Instant::now()))
+    /// Icône de la zone de notification (une seule fois).
+    fn mettre_icone(&mut self) {
+        if self.icone.is_some() {
+            return;
+        }
+        match systeme::creer_icone(self.tx_icone.clone()) {
+            Ok(i) => self.icone = Some(i),
+            Err(e) => tracing::warn!("icône de notification indisponible : {e:#}"),
+        }
+    }
+
+    /// La fenêtre a été montrée : Search devient une instance ordinaire.
+    fn sortir_arriere_plan(&mut self) {
+        if self.arriere_plan {
+            tracing::info!("fenêtre ouverte : fin du mode arrière-plan");
+            self.arriere_plan = false;
+        }
+        self.mettre_icone();
+    }
+
+    /// Toutes les 10 s : vrai s'il faut s'arrêter (lancé par Claude, jamais montré, et plus
+    /// aucune requête MCP ni extension depuis 180 s).
+    fn veille(&mut self) -> bool {
+        if !self.arriere_plan {
+            return false;
+        }
+        if self.hwnd.is_some_and(systeme::visible) {
+            self.sortir_arriere_plan();
+            return false;
+        }
+        self.etat
+            .borrow()
+            .as_ref()
+            .is_some_and(|e| e.inactive_depuis(self.lance))
+    }
+
+    fn fond_a_animer(&self, cx: &App) -> bool {
+        let Ecran::Principal(r) = &self.ecran else {
+            return false;
+        };
+        self.hwnd.is_some_and(systeme::a_l_ecran) && r.read(cx).fond_anime()
     }
 
     /// Ouvre l'état, démarre le serveur de l'extension et affiche l'écran principal.
@@ -236,6 +304,10 @@ impl Coquille {
         let hwnd = self.hwnd;
         let config = etat.config();
         let racine = cx.new(|cx| Racine::new(etat, hwnd, rx, avertissement, message, window, cx));
+        self._abonnements
+            .push(cx.subscribe(&racine, |this, _, _: &Montree, _| {
+                this.sortir_arriere_plan()
+            }));
         racine.update(cx, |r, _| r.port = port);
         // Premier lancement sans profil repris de l'ancienne version : le profil est à créer.
         // Retenu dans la configuration, il revient au démarrage suivant si Search est quitté avant.
@@ -290,7 +362,24 @@ impl Render for Coquille {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let ecran = match &self.ecran {
             Ecran::Assistant(v) => v.clone().into_any_element(),
-            Ecran::Principal(v) => v.clone().into_any_element(),
+            // Fond dessiné ici, derrière l'écran principal gardé en cache : les images du fond
+            // animé ne recalculent pas tout l'écran (tableau, menus…), seulement le fond.
+            Ecran::Principal(v) => {
+                let (anime, debut) = {
+                    let r = v.read(cx);
+                    (r.fond_anime(), r.debut)
+                };
+                div()
+                    .relative()
+                    .size_full()
+                    .bg(c(theme::BG))
+                    .child(Fond::element(anime, debut, window))
+                    .child(
+                        AnyView::from(v.clone())
+                            .cached(StyleRefinement::default().absolute().inset_0()),
+                    )
+                    .into_any_element()
+            }
             Ecran::Erreur(texte) => div()
                 .size_full()
                 .flex()

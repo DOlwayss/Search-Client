@@ -142,7 +142,112 @@ const CHERCHE_CLIENTS: &[&str] = &[
     "looking for work",
     "hire me",
     "open for commissions",
+    // Ajout 2026-12-21 (publications de monteurs ignorées par l'utilisateur) : un monteur qui
+    // montre son travail ou se propose.
+    "nouveau montage",
+    "nouveau petit montage",
+    "petit montage pour",
+    "premier montage pour",
+    "j ai monte le",
+    "j ai monte la",
+    "j ai monte les",
+    "j ai monte un",
+    "j ai monte une",
+    "merci pour l opportunite",
+    "pour la confiance",
+    "pour leur confiance",
+    "pour ta confiance",
+    "pour votre confiance",
+    "commissions ouvertes",
+    "commission ouverte",
+    "disponible en dm",
+    "disponible en mp",
+    "dispo en dm",
+    "dispo en mp",
+    "portfolio en reponse",
+    "portfolio en commentaire",
+    "mon portfolio",
+    "recherche emploi",
+    "en recherche active",
+    "recherche de mission",
+    "si quelqu un recherche un monteur",
+    "si quelqu un cherche un monteur",
+    "si vous recherchez un monteur",
+    "si vous cherchez un monteur",
+    "si tu recherche un monteur",
+    "si tu cherche un monteur",
+    "si tu cherches un monteur",
+    "vous avez besoin d un monteur",
+    "passez dm",
+    "passez en dm",
 ];
+
+/// Métier de la vidéo dans le nom affiché d'un compte (« Beemo | Monteur vidéo ») ou dans son
+/// identifiant (« @SwannMonteur ») : c'est un prestataire qui publie.
+const METIER_DANS_LE_NOM: &[&str] = &[
+    "monteur",
+    "monteuse",
+    "montage",
+    "videaste",
+    "motion design",
+    "video editor",
+    "editor",
+    "cadreur",
+    "cadreuse",
+    "filmmaker",
+];
+
+/// Liste de mots-clés ajoutée par un prestataire pour être trouvé (« tags : recherche monteur,
+/// cherche monteur… », « (cherche monteur , recherche monteur , montage vidéo) ») : jusqu'à la
+/// fin de la ligne après « tags : » / « mots clés : », ou une parenthèse à virgules ; retenue
+/// seulement si elle contient « (re)cherche ».
+static TAGS: std::sync::LazyLock<Option<fancy_regex::Regex>> = std::sync::LazyLock::new(|| {
+    fancy_regex::Regex::new(
+        r"(?:\b(?:tags?|mots? clef?s?|keywords?)\s*:[^\n]*)|(?:\([^()\n]*,[^()\n]*\))",
+    )
+    .ok()
+});
+
+/// Texte sans les listes de mots-clés, ou `None` s'il n'en a pas.
+fn sans_tags(n: &str) -> Option<String> {
+    let rx = TAGS.as_ref()?;
+    let mut reste = String::with_capacity(n.len());
+    let mut fin = 0;
+    let mut trouve = false;
+    for m in rx.find_iter(n).flatten() {
+        let bloc = m.as_str();
+        // Les listes des monteurs contiennent toujours « (re)cherche monteur » : une offre
+        // d'emploi qui énumère « Mots clés : montage, vidéo » ou « (Premiere, After) » n'en est pas une.
+        let liste_de_tags = bloc.contains("cherch");
+        if liste_de_tags {
+            reste.push_str(&n[fin..m.start()]);
+            fin = m.end();
+            trouve = true;
+        }
+    }
+    reste.push_str(&n[fin..]);
+    trouve.then_some(reste)
+}
+
+/// Vrai si la publication commence par un nom de compte (avant l'« @identifiant », comme sur X)
+/// qui annonce un métier de la vidéo. `n` : texte normalisé, espaces réduits.
+fn compte_de_monteur(n: &str) -> bool {
+    let Some(arobase) = n.find('@') else {
+        return false;
+    };
+    let nom = &n[..arobase];
+    if nom.chars().count() > 60 || crate::engine::text::a_mot(nom, MOTS_DEMANDE) {
+        return false;
+    }
+    let identifiant: String = n[arobase + 1..]
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '_')
+        .collect();
+    crate::engine::text::a_mot(nom, METIER_DANS_LE_NOM)
+        || ["monteur", "montage", "editor", "videaste"]
+            .iter()
+            .any(|m| identifiant.contains(m))
+}
 
 /// Métiers voisins qui ne font pas de vidéo (gestion d'une chaîne ou de réseaux sociaux).
 const AUTRES_METIERS: &[&str] = &[
@@ -182,9 +287,13 @@ const FAIRE_VIDEO: &[&str] = &[
 /// Publication à écarter alors qu'elle parle de vidéo et contient une demande : prestataire qui
 /// cherche des clients, ou demande d'un autre métier. `n` : texte normalisé.
 pub fn hors_demande(n: &str) -> Option<&'static str> {
-    let n = n.split_whitespace().collect::<Vec<_>>().join(" ");
+    let reduire = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+    // Liste de mots-clés sans demande à côté : un monteur qui se fait trouver.
+    let tags_seuls = sans_tags(n)
+        .is_some_and(|reste| !crate::engine::text::a_mot(&reduire(&reste), MOTS_DEMANDE));
+    let n = reduire(n);
     let a = |mots: &[&str]| crate::engine::text::a_mot(&n, mots);
-    if a(CHERCHE_CLIENTS) {
+    if a(CHERCHE_CLIENTS) || tags_seuls || compte_de_monteur(&n) {
         Some(PRESTATAIRE)
     } else if a(AUTRES_METIERS) && !a(FAIRE_VIDEO) {
         Some(AUTRE_METIER)
@@ -378,7 +487,32 @@ mod tests {
             hors_demande(&n("Community manager cherché pour notre chaîne YouTube")),
             Some(AUTRE_METIER)
         );
-        // De vraies demandes restent gardées.
+        // Publications de monteurs ignorées par l'utilisateur (X, base du 21/12), texte tel que
+        // l'extension le lit (nom du compte, @identifiant, date, texte, compteurs).
+        for t in [
+            "Beemo | Monteur vidéo\n@Beemo_monteur\nShow translation\nNouveau montage pour\n@universdesora\nun bon vlog en Chine nickel si vous avez faim\nMerci pour l'opportunité !\nMonteur video , recherche monteur vidéo\n6:38 PM · Oct 15, 2026",
+            "Mateo | Monteur Vidéo\n@Mateo_cut\n·\nOct 23, 2025\nPetite timeline de la semaine (qui m'aura coûtée quelques Doliprane)\ntags : recherche monteur vidéo cherche montage besoin monteur\n13\n5",
+            "zit.\n@RoiZiiit\n·\nApr 24, 2025\nPetit entraînement sur la voix de @SamEzTwitchTV\nTags : Recherche monteur vidéo , cherche monteur vidéo , montage vidéo , monteur\n6",
+            "Foji\n@fojiprod\n·\nAug 23\nQuelques extraits d'un montage récemment sorti !\nAvec le retour des vacances, je suis boosté pour des nouveaux beaux projets :))\n(cherche monteur , recherche monteur , montage vidéo )\n0:08",
+            "fynless\n@fynless\n·\nNov 28, 2024\nPetites miniatures pour la\n@cacaboxtv\nRien à voir mais si quelqu'un recherche un monteur vidéo génial (moi), passez dm",
+            "Tom\n@Tomsanshas\n·\nMay 20\nCOMMISSIONS OUVERTES\n- 2025",
+            "Le Puits Animé\n@fainisyo\n·\nAug 12, 2025\nRECHERCHE EMPLOI MONTEUR VIDÉO\nÉtant grandement dans le besoin, je suis en recherche active de mission de montage !",
+            "Loïc - Monteur vidéo\n@LoicMontages\n·\nNov 1\nMontage pour la Ligue\n@EuCompLeague\n!\nMerci encore une fois pour leur confiance\nDisponible en DM",
+            "Swann |Monteur vidéo\n@SwannMonteur\n·\nJun 16, 2025\nJ'ai monté le dernier épisode du Futurologue Podcast",
+        ] {
+            assert_eq!(hors_demande(&n(t)), Some(PRESTATAIRE), "{t}");
+        }
+        // De vraies demandes restent gardées, avec ou sans liste de mots-clés.
+        for t in [
+            "Loan Vision\n@lordlv21\n·\nSep 15, 2025\nRECHERCHE MONTEUR VIDEO\nJe recherche un monteur vidéo pour collab avec moi sur le long terme.\n(Tags : recherche , monteur , montage)",
+            "LIONNELY\n@Lionnely_\n·\nJun 12, 2023\nJe cherche un monteur vidéo pour ma chaîne YouTube, j'aimerais donner la chance à quelqu'un qui commence ou aimerait grossir son portfolio!\n#recherche #monteur #video #youtube",
+            "D Y\n@david_yebga\n·\nOct 27, 2025\nRecherche monteur vidéo short (tiktok/ insta /youtube short) et long format ( vidéo youtube) dm ouvert.",
+            "RAKEEM | Shooter\n@rakeem_madeit\n·\nJun 11\nMONTEUR REDIF Twitch + Short\nÀ la recherche d'un monteur de vidéo Twitch (recap)\nPrix et portofolio direct qu'on gagne du temps svp",
+            "slayzer19\n@slayzer11119\n·\nMay 19\nRecherche monteur vidéo TikTok\nJe cherche un monteur vidéo avec peu de compétences et rémunérer qui est disponible\nPour toute proposition me contacter ici ou en dm !",
+            "Julie Martin · 3 min\nBonjour, je cherche un monteur (montage, étalonnage) pour mon court métrage",
+        ] {
+            assert_eq!(hors_demande(&n(t)), None, "{t}");
+        }
         for t in [
             "Je cherche un monteur pour ma chaîne YouTube",
             "Je cherche un gestionnaire et un monteur pour ma chaîne YouTube",
@@ -410,6 +544,7 @@ mod tests {
             CHERCHE_CLIENTS,
             AUTRES_METIERS,
             FAIRE_VIDEO,
+            METIER_DANS_LE_NOM,
         ] {
             for mot in liste {
                 assert_eq!(&normaliser(mot), mot, "« {mot} » n'est pas normalisé");

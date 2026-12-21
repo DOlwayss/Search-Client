@@ -57,7 +57,7 @@ impl ExtensionVue {
     }
 
     fn statut(&self) -> Statut {
-        let x = self.etat.activite().ext;
+        let x = self.etat.extension();
         let now = Instant::now();
         let recent =
             |t: Option<Instant>| t.is_some_and(|t| now.saturating_duration_since(t) < RECENT);

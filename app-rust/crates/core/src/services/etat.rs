@@ -141,14 +141,29 @@ impl Etat {
         Arc::clone(&r)
     }
 
-    /// Copie de l'activité (journal, compteurs de l'extension).
     /// Dossier des données (vide pour un état en mémoire).
     pub fn dossier(&self) -> &std::path::Path {
         &self.dossier
     }
 
+    /// Copie de l'activité (journal, compteurs de l'extension).
     pub fn activite(&self) -> Activite {
         verrou(&self.activite).clone()
+    }
+
+    /// État de l'extension seul, sans copier le journal : lu à chaque image de l'interface.
+    pub fn extension(&self) -> crate::services::ingest::Extension {
+        verrou(&self.activite).ext.clone()
+    }
+
+    /// Vrai si plus rien ne donne signe de vie depuis 180 s (extension, MCP) depuis `depuis`.
+    pub fn inactive_depuis(&self, depuis: std::time::Instant) -> bool {
+        verrou(&self.activite).inactive(Some(depuis), std::time::Instant::now())
+    }
+
+    /// Une requête MCP (Claude) vient d'arriver : signe de vie pour l'arrêt en arrière-plan.
+    pub fn noter_mcp(&self) {
+        verrou(&self.activite).mcp = Some(std::time::Instant::now());
     }
 
     /// Accès exclusif à la base. Appel bloquant : à faire hors du fil de l'interface.

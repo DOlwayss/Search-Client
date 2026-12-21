@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Search - Envoyer",
-  "version": "3.8",
+  "version": "3.9",
   "description": "Scanne Facebook, Instagram, X, LinkedIn, Indeed, HelloWork, France Travail et Welcome to the Jungle pendant que tu défiles et envoie les annonces à Search en temps réel. Clic sur l'icône = ON/OFF.",
   "permissions": [
     "contextMenus",

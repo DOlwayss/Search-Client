@@ -72,8 +72,8 @@ Search.exe (un seul processus)
 2. **Port d'écoute** : premier port libre entre 8777 et 8789, sans `SO_REUSEADDR`.
    - Si une **instance Python** répond sur l'un de ces ports (`{"v":"5.0"}` sans champ `app`), une bannière demande de la fermer : sinon l'extension enverrait les annonces dans l'ancienne base.
    - Si aucun port n'est libre : écran d'erreur explicite.
-3. **Fermeture de la fenêtre (D2 validée)** : réduire dans la **zone de notification** quand l'extension a signalé être sur ON il y a moins de 180 s, sinon quitter.
-   - Fenêtre masquée et plus aucun signal de l'extension pendant 180 s : l'application se ferme proprement.
+3. **Fermeture de la fenêtre (D2, révisée le 2026-12-21 à la demande de l'utilisateur)** : la croix cache **toujours** Search dans la **zone de notification** ; seul « Quitter » du menu de l'icône l'arrête (l'arrêt après 180 s sans signal est retiré pour une fenêtre ouverte par l'utilisateur).
+   - Lancé par le pont MCP (Claude, souvent au démarrage de Windows) : `--arriere-plan`, ni fenêtre ni icône ; arrêt après 180 s sans requête MCP ni extension. Ouvert ensuite par l'utilisateur : instance ordinaire. Search ne s'inscrit dans aucun démarrage automatique de Windows.
    - Le menu de l'icône propose « Ouvrir Search » et « Quitter ».
    - *Ajout* : l'icône dans la zone de notification remplace le processus invisible actuel.
 4. **Ouverture des liens externes** (annonce, profil, liens de recherche) dans le **navigateur par défaut** du système (`cx.open_url`, URL http(s) seulement). C'est là que l'utilisateur est connecté à FB/IG/X.
@@ -214,7 +214,7 @@ Statuts : ⬜ à faire · 🟨 en cours · ✅ migré · ❓ décision attendue.
 | P01 | Serveur local 127.0.0.1, ports 8777–8789 | V1 `lancer` | `server/src/lib.rs` (axum, `demarrer`) | ✅ | ✅ |
 | P02 | Instance unique (rouvre la fenêtre) | V1 `lancer` /api/version | `server` `DejaLance` + `demander_affichage` + `app/coquille.rs` (mutex `Local\SearchClients`) | ✅ | ✅ 2e lancement : fenêtre cachée réaffichée, 2e processus fermé en 135 ms |
 | P03 | Ouverture de la fenêtre 1240×800 | V1 `ouvrir` | `app/coquille.rs` (1240×800, min 900×560) | ✅ | ✅ capture |
-| P04 | Reste actif si l'extension est ON et la fenêtre fermée ; arrêt après 180 s | V1 `veille` | `core` `Activite::inactive` / `extension_en_marche` + `app/systeme.rs` (D2 : icône de notification) | ✅ | ✅ fermeture avec extension ON → cachée ; OFF → quitte |
+| P04 | Reste actif fenêtre fermée (**révisé 2026-12-21** : toujours caché dans la zone de notification ; arrêt après 180 s seulement en arrière-plan) | V1 `veille` | `app/coquille.rs`, `core` `Activite::inactive` (+ MCP) | ✅ | ✅ pilote : croix → cachée, processus vivant, 2ᵉ lancement → réaffichée ; `--arriere-plan` → invisible puis arrêt |
 | P05 | Contrôle Host/Origin, CORS, PNA, OPTIONS 204 | V1 `H.autorise` | `server/src/lib.rs` `garde` (+ limite 1 Mo) | ✅ | ✅ |
 | P06 | Journal d'erreurs | V1 `search_log.txt` | `app/journaux.rs` (`tracing-appender`, 14 jours, `%LOCALAPPDATA%\SearchClients\logs`) | ✅ | ✅ fichier lu |
 | P07 | `GET /api/version` | V1 | `server/src/lib.rs` | ✅ | ✅ |
@@ -292,6 +292,11 @@ Statuts : ⬜ à faire · 🟨 en cours · ✅ migré · ❓ décision attendue.
 | P79 | **Ajout (ADR-010)** : serveur MCP `/mcp` + pont stdio `--mcp` + configuration Claude Desktop | — | `server/src/mcp.rs`, `app/src/mcp_pont.rs`, `app/src/claude_desktop.rs` | ✅ | ✅ test bout en bout `mcp_outils_lecture_ecriture_et_securite`, essai réel du pont sur copie, test de fusion de config |
 | P80 | **Ajout (ADR-010)** : boutons IA Corriger / Améliorer / Générer (Mon profil, fiche) ; clé DPAPI | — | `app/src/ia.rs`, `ui/ia_boutons.rs`, `ui/ia_vue.rs` | ✅ | 🟨 tests unitaires (requête, réponses, erreurs, clé chiffrée) ; appel réel non fait (clé API de l'utilisateur requise) |
 | P81 | **Ajout (ADR-010)** : photo de profil ; fenêtres redimensionnables avec croix ; brouillon de Mon profil gardé ; bouton de la barre latérale | — | `core/services/photo.rs`, `ui/mod.rs`, `ui/profil.rs`, `ui/entete.rs` | ✅ | ✅ test `importe_controle_et_nettoie` + captures |
+| P82 | **Ajout (5.1.5)** : nouvelle version proposée au démarrage (puis toutes les 6 h) : « Mettre à jour maintenant » / « Plus tard » ; pastille bleue sur « Mises à jour » | — | `ui/mod.rs` (`maj_trouvee`), `ui/mise_a_jour.rs`, `ui/entete.rs` | ✅ | ✅ pilote sur manifeste local 5.1.6 : fenêtre après le didacticiel, « Plus tard » → pastille |
+| P83 | **Ajout (5.1.5)** : publication de plus de 80 jours écartée (« publiée il y a plus de 80 jours ») ; l'extension lit aussi « il y a N mois / ans » | — | `core/services/ingest.rs` (`trop_ancienne`), `content.js` | ✅ | ✅ test `publication_de_plus_de_80_jours_ecartee` |
+| P84 | **Ajout (5.1.5)** : prestataires écartés aussi par listes de mots-clés (« tags : recherche monteur… »), nom de compte de monteur (« Beemo \| Monteur vidéo »), formulations de démonstration (« Nouveau montage pour… ») | — | `core/engine/lexique.rs` (`hors_demande`) | ✅ | ✅ test sur 15 publications réelles ; balayage de la base : 41 écartées, toutes déjà ignorées par l'utilisateur, aucune « À contacter » ni offre d'emploi |
+| P85 | **Correction (extension 3.9)** : plus de voile blanc — une publication exclue a un contour rouge pointillé au lieu d'être estompée | — | `content.js` (`marquerExclu`) | ✅ | 🟨 à valider sur les vrais sites par l'utilisateur |
+| P86 | **Fluidité (5.1.5)** : fond animé dessiné par la coquille, écran principal en cache (n'est plus recalculé 10 fois par seconde) ; rien n'est redessiné fenêtre cachée ou réduite ; état de l'extension lu sans copier le journal | — | `coquille.rs`, `ui/mod.rs`, `core/services/etat.rs` | ✅ | ✅ pilote (captures identiques) + mesure processeur |
 
 ## 7. Architecture cible (workspace Cargo, 100 % Rust)
 

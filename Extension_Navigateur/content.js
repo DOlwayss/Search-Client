@@ -176,6 +176,8 @@
     if ((m = t.match(/^(\d+)\s*(?:h|hr|hrs|heures?|hours?)$/))) return ilya(m[1] * 3600000);
     if ((m = t.match(/^(\d+)\s*(?:j|jours?|d|days?)$/))) return ilya(m[1] * 86400000);
     if ((m = t.match(/^(\d+)\s*(?:sem|semaines?|w|weeks?)\.?$/))) return ilya(m[1] * 7 * 86400000);
+    if ((m = t.match(/^(\d+)\s*(?:mois|mo|months?)\.?$/))) return ilya(m[1] * 30 * 86400000);      // « il y a 2 mois » (LinkedIn)
+    if ((m = t.match(/^(\d+)\s*(?:ans?|annees?|y|yr|years?)\.?$/))) return ilya(m[1] * 365 * 86400000);
     const heure = (d, s) => {          // applique « 14:32 », « 14h32 », « 2:30 pm »
       const h = s && s.match(/(\d{1,2})\s*[:h]\s*(\d{2})\s*(am|pm)?/);
       if (!h) { d.setHours(0, 0, 0, 0); return d; }             // jour connu, heure inconnue
@@ -435,6 +437,10 @@
     art.querySelectorAll(".search-tag").forEach((t) => t.remove());
   }
 
+  // Publication écartée : un contour rouge, jamais de transparence (une carte estompée faisait un
+  // voile blanc sur la page, parfois sur toute l'offre ouverte).
+  function marquerExclu(art) { art.style.outline = "2px dashed #e0566b"; art.style.outlineOffset = "-2px"; }
+
   function etiquette(art, texte, couleur) {
     if (getComputedStyle(art).position === "static") art.style.position = "relative";
     const b = document.createElement("div");
@@ -454,7 +460,7 @@
     cfgChange(r.cfgv);
     etat.scannees++;
     nettoyer(art);
-    if (r.exclu) { art.style.opacity = ".35"; etiquette(art, "Search · exclu : " + r.exclu, "#e0566b"); return true; }
+    if (r.exclu) { marquerExclu(art); etiquette(art, "Search · exclu : " + r.exclu, "#e0566b"); return true; }
     if (!r.pertinent) return true;
     art.style.outline = "2px solid #2ecc8f";
     art.style.outlineOffset = "-2px";
@@ -470,7 +476,7 @@
       if (d.ok && !d.exclu) { envoyes.set(u, { rep, pub: pub || (dernier && dernier.pub) }); if (d.nouveau) etat.envoyees++; }
       if (d.exclu) {                                // refusée à l'enregistrement (ex. offre d'emploi hors vidéo)
         nettoyer(art);
-        art.style.opacity = ".35";
+        marquerExclu(art);
         etiquette(art, "Search · exclu : " + d.exclu, "#e0566b");
         return true;
       }

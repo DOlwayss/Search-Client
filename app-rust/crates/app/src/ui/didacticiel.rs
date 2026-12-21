@@ -143,6 +143,22 @@ const ETAPES: &[Etape] = &[
         texte: "Ce bouton installe les nouvelles versions de Search. Après chaque mise à jour, ce didacticiel te montre seulement ce qui est nouveau.",
         onglet: Onglet::Tableau,
     },
+    Etape {
+        depuis: "5.1.5",
+        cible: "nav-mise-a-jour",
+        icone: "icons/s-download.svg",
+        titre: "Nouvelle version : maintenant ou plus tard",
+        texte: "Quand une nouvelle version sort, Search te propose de l'installer tout de suite ou plus tard. Avec « Plus tard », une pastille bleue reste sur ce bouton jusqu'à l'installation.",
+        onglet: Onglet::Tableau,
+    },
+    Etape {
+        depuis: "5.1.5",
+        cible: "fermer",
+        icone: "icons/window-close.svg",
+        titre: "La croix garde Search ouvert",
+        texte: "La croix range Search dans la zone de notification, à côté de l'horloge : l'extension continue d'y envoyer les annonces. Double-clic sur l'icône pour le rouvrir, clic droit › Quitter pour l'arrêter. Quand Claude démarre avec Windows, Search reste invisible.",
+        onglet: Onglet::Tableau,
+    },
 ];
 
 /// `a` est-elle une version plus récente que `b` (« 5.10.0 » > « 5.9.1 ») ?

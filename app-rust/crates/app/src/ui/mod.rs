@@ -39,7 +39,8 @@ use search_core::services::suivi::DemandeSuivi;
 use serde_json::{json, Map, Value};
 
 use crate::theme::{self, a, c, icone};
-use crate::{systeme, TITRE};
+use crate::{maj, systeme, TITRE};
+use cargo_packager_updater::Update;
 use gpui_kit::prelude::FluentBuilder as _;
 
 pub const STATUTS: [&str; 6] = [
@@ -74,6 +75,15 @@ impl Transition {
 const TIC_ETAT: Duration = Duration::from_secs(2);
 /// Nouveau rendu des « il y a … » (`setInterval(table, 60000)`).
 const TIC_AGE: Duration = Duration::from_secs(60);
+/// Recherche d'une nouvelle version : peu après l'ouverture (après l'écran de lancement), puis
+/// régulièrement, Search pouvant rester des jours dans la zone de notification.
+const MAJ_PREMIERE: Duration = Duration::from_secs(8);
+const MAJ_INTERVALLE: Duration = Duration::from_secs(6 * 3600);
+
+/// La fenêtre vient d'être affichée à la demande d'un autre lancement de Search.
+pub struct Montree;
+
+impl EventEmitter<Montree> for Racine {}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Onglet {
@@ -230,6 +240,10 @@ pub struct Racine {
     tailles: HashMap<&'static str, Size<Pixels>>,
     redim: Option<(&'static str, Point<Pixels>, Size<Pixels>)>,
     bornes_fenetre: Rc<Cell<Bounds<Pixels>>>,
+    /// Nouvelle version publiée, pas encore installée : pastille bleue sur « Mises à jour ».
+    pub maj_dispo: Option<Arc<Update>>,
+    /// La fenêtre « maintenant ou plus tard » reste à montrer.
+    maj_a_proposer: bool,
     generation: u64,
     en_cours: bool,
     encore: bool,
@@ -284,22 +298,6 @@ impl Racine {
                 .update_in(cx, |this, window, cx| {
                     if this.onglet == Onglet::Tableau {
                         this.charger(window, cx);
-                    }
-                })
-                .is_err();
-            if fini {
-                break;
-            }
-        }));
-
-        taches.push(cx.spawn(async move |this, cx| loop {
-            cx.background_executor()
-                .timer(Duration::from_millis(fond::CADENCE_MS))
-                .await;
-            let fini = this
-                .update(cx, |this, cx| {
-                    if this.fond_anime() {
-                        cx.notify();
                     }
                 })
                 .is_err();
@@ -367,9 +365,68 @@ impl Racine {
             tailles: HashMap::new(),
             redim: None,
             bornes_fenetre: Rc::new(Cell::new(Bounds::default())),
+            maj_dispo: None,
+            maj_a_proposer: false,
         };
         this.charger(window, cx);
+        this._taches.push(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(MAJ_PREMIERE).await;
+            loop {
+                let r = cx
+                    .background_executor()
+                    .spawn(async { maj::verifier() })
+                    .await;
+                let vivante = match r {
+                    Ok(Some(u)) => this.update(cx, |t, cx| t.maj_trouvee(u, cx)).is_ok(),
+                    Ok(None) => this.update(cx, |_, _| ()).is_ok(),
+                    Err(e) => {
+                        tracing::info!("recherche de mise à jour : {e}");
+                        this.update(cx, |_, _| ()).is_ok()
+                    }
+                };
+                if !vivante {
+                    break;
+                }
+                cx.background_executor().timer(MAJ_INTERVALLE).await;
+            }
+        }));
         this
+    }
+
+    /// Nouvelle version trouvée : pastille bleue sur « Mises à jour », et une fois par session la
+    /// fenêtre « maintenant ou plus tard » (dès qu'aucune autre fenêtre ni le didacticiel n'est
+    /// ouvert).
+    fn maj_trouvee(&mut self, u: Update, cx: &mut Context<Self>) {
+        let deja = self
+            .maj_dispo
+            .as_ref()
+            .is_some_and(|d| d.version == u.version);
+        if !deja {
+            tracing::info!(version = %u.version, "nouvelle version disponible");
+            self.maj_dispo = Some(Arc::new(u));
+            self.maj_a_proposer = true;
+            self.proposer_maj(cx);
+        }
+        cx.notify();
+    }
+
+    fn proposer_maj(&mut self, cx: &mut Context<Self>) {
+        let libre = self.fenetre.is_none()
+            && self.didacticiel.is_none()
+            && self.transition.is_none()
+            && !self.config.profil_a_creer();
+        let Some(u) = self
+            .maj_dispo
+            .clone()
+            .filter(|_| self.maj_a_proposer && libre)
+        else {
+            return;
+        };
+        self.maj_a_proposer = false;
+        let racine = cx.entity().downgrade();
+        let v = cx.new(|cx| mise_a_jour::MiseAJourVue::proposer(racine, u, cx));
+        self.poser_fenetre(Fenetre::MiseAJour(v), cx);
+        cx.notify();
     }
 
     // ------------------------------------------------------------ données
@@ -405,6 +462,8 @@ impl Racine {
                 if let Some(h) = self.hwnd {
                     systeme::montrer(h);
                 }
+                // Search lancé en arrière-plan (par Claude) : la coquille met son icône.
+                cx.emit(Montree);
             }
         }
     }
@@ -415,6 +474,8 @@ impl Racine {
     }
 
     fn tic(&mut self, cx: &mut Context<Self>) {
+        // Mise à jour trouvée pendant qu'une fenêtre était ouverte : proposée une fois libre.
+        self.proposer_maj(cx);
         cx.notify();
     }
 
@@ -792,13 +853,7 @@ impl Racine {
 
     /// Écran de transition : logo, titre, barre de progression, puis fondu.
     /// `p` : avancement de 0 à 1.
-    fn render_transition(
-        &self,
-        genre: Transition,
-        p: f32,
-        fond_anime: bool,
-        window: &mut Window,
-    ) -> AnyElement {
+    fn render_transition(&self, genre: Transition, p: f32) -> AnyElement {
         // Départ rapide puis ralenti (ease-out), et fondu sur la fin.
         let barre = 1.0 - (1.0 - (p / 0.85).min(1.0)).powi(3);
         let opacite = if p > 0.85 {
@@ -843,10 +898,8 @@ impl Racine {
             .relative()
             .size_full()
             .overflow_hidden()
-            .bg(c(theme::BG))
             .text_color(c(theme::TX))
             .font_family(theme::POLICE)
-            .child(fond::Fond::element(fond_anime, self.debut, window))
             .child(
                 div()
                     .absolute()
@@ -1123,12 +1176,13 @@ impl Racine {
 
 impl Render for Racine {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let fond_anime = self.fond_anime();
+        // Le fond (animé ou fixe) est dessiné derrière par la coquille (`coquille.rs`) : cette vue
+        // n'est pas redessinée à chaque image du fond.
         if let Some((t0, genre)) = self.transition {
             let p = t0.elapsed().as_secs_f32() / genre.duree().as_secs_f32();
             if p < 1.0 {
                 window.request_animation_frame();
-                return self.render_transition(genre, p, fond_anime, window);
+                return self.render_transition(genre, p);
             }
             self.transition = None;
         }
@@ -1140,11 +1194,9 @@ impl Render for Racine {
                     .relative()
                     .size_full()
                     .overflow_hidden()
-                    .bg(c(theme::BG))
                     .text_color(c(theme::TX))
                     .font_family(theme::POLICE)
                     .text_size(px(15.))
-                    .child(fond::Fond::element(fond_anime, self.debut, window))
                     .child(
                         div()
                             .absolute()
@@ -1302,11 +1354,9 @@ impl Render for Racine {
             .relative()
             .size_full()
             .overflow_hidden()
-            .bg(c(theme::BG))
             .text_color(c(theme::TX))
             .font_family(theme::POLICE)
             .text_size(px(15.))
-            .child(fond::Fond::element(fond_anime, self.debut, window))
             .child(
                 div()
                     .relative()
@@ -1330,6 +1380,16 @@ impl Render for Racine {
                     ),
             )
             .child(self.render_laterale(cx))
+            // Repère du didacticiel sur la croix de la fenêtre (dessinée par la coquille).
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .w(px(cadre::LARGEUR_BOUTONS / 3.))
+                    .h(px(cadre::HAUTEUR))
+                    .child(self.repere("fermer")),
+            )
             .children(fenetre)
             .children(self.render_didacticiel(window, cx))
             .into_any_element()

@@ -83,6 +83,8 @@ pub struct Activite {
     /// Plus récent d'abord.
     pub journal: VecDeque<EntreeJournal>,
     pub ext: Extension,
+    /// Dernière requête MCP (Claude).
+    pub mcp: Option<Instant>,
 }
 
 impl Activite {
@@ -95,7 +97,7 @@ impl Activite {
     /// `fenetre` = dernier signe de la fenêtre (remplace `/api/ping`).
     pub fn inactive(&self, fenetre: Option<Instant>, now: Instant) -> bool {
         let ping = self.ext.ping.filter(|_| self.ext.actif);
-        [fenetre, self.ext.derniere_analyse, ping]
+        [fenetre, self.ext.derniere_analyse, ping, self.mcp]
             .into_iter()
             .flatten()
             .max()
@@ -116,7 +118,7 @@ impl Activite {
 pub const HORS_VIDEO: &str = "offre d'emploi hors vidéo";
 
 /// Version de l'extension livrée avec cette version de Search (`Extension_Navigateur/manifest.json`).
-pub const VERSION_EXTENSION: &str = "3.8";
+pub const VERSION_EXTENSION: &str = "3.9";
 
 /// Vrai si la version `v` annoncée par l'extension est au moins [`VERSION_EXTENSION`].
 /// Une version vide (extension trop ancienne pour l'annoncer) ou illisible n'est pas à jour.
@@ -157,7 +159,9 @@ pub fn analyser(
     // Offre d'un site d'emploi (adresse envoyée depuis l'extension 3.5) : un mot propre à la vidéo
     // est exigé, sinon elle est exclue (étiquette rouge sur la carte, comme à l'enregistrement).
     let url = py::texte_ou_vide(d, "url");
-    let exclu = if !url.is_empty() && !domaine_video(&source_de(&url, true), &n) {
+    let exclu = if trop_ancienne(d, now.local) {
+        TROP_ANCIENNE.to_string()
+    } else if !url.is_empty() && !domaine_video(&source_de(&url, true), &n) {
         HORS_VIDEO.to_string()
     } else if let Some(r) = hors_demande(&n) {
         r.to_string()
@@ -246,6 +250,21 @@ fn date_publication(d: &Map<String, Value>) -> Option<String> {
         .map(horodatage)
 }
 
+/// Âge maximal d'une publication trouvée par l'extension (ajout 2026-12-21, demande
+/// utilisateur) : au-delà, l'offre n'est plus disponible.
+pub const AGE_MAX_JOURS: i64 = 80;
+
+/// Raison d'exclusion d'une publication plus ancienne que [`AGE_MAX_JOURS`].
+pub const TROP_ANCIENNE: &str = "publiée il y a plus de 80 jours";
+
+/// Vrai si la date de publication connue a plus de [`AGE_MAX_JOURS`] jours. Sans date lue,
+/// la publication est gardée.
+pub fn trop_ancienne(d: &Map<String, Value>, now: NaiveDateTime) -> bool {
+    date_publication(d)
+        .and_then(|p| NaiveDateTime::parse_from_str(&p, FORMAT_DATE).ok())
+        .is_some_and(|p| (now - p).num_days() > AGE_MAX_JOURS)
+}
+
 /// Source d'une annonce : « Facebook (scan) », « X (manuel) », ou « Scan » / « Manuel ».
 pub fn source_de(url: &str, scan: bool) -> String {
     let suffixe = if scan { "scan" } else { "manuel" };
@@ -281,6 +300,9 @@ pub fn ajouter(
     let n = normaliser(&format!("{titre} {texte}"));
     let exclu = if favori {
         String::new()
+    } else if scan && trop_ancienne(d, now.local) {
+        // Trouvée par l'extension mais publiée il y a plus de 80 jours : plus disponible.
+        TROP_ANCIENNE.to_string()
     } else if !domaine_video(&source, &n) {
         // Offre d'un site d'emploi sans mot propre à la vidéo : refusée ici aussi, quelle que
         // soit la version de l'extension (avant 3.5, l'analyse ne connaissait pas le site).
@@ -486,6 +508,37 @@ mod tests {
             ajouter(&manuel, &base, &r, &mut a, now())?.nouveau,
             Some(true)
         );
+        Ok(())
+    }
+
+    /// Demande 2026-12-21 : une publication de plus de 80 jours n'est plus prise (offre passée).
+    #[test]
+    fn publication_de_plus_de_80_jours_ecartee() -> Result<()> {
+        let (c, r, mut a) = contexte();
+        let demande = "Je cherche un vidéaste pour mon mariage à Bordeaux, budget 800€";
+        // now() = 2026-12-16 14:05 : 80 jours avant = 2026-09-27.
+        for (publie, gardee) in [
+            ("2026-09-27 14:05", true),
+            ("2026-09-26 14:04", false),
+            ("2023-09-09 14:03", false),
+            ("", true),
+        ] {
+            let d = m(json!({"texte": demande, "publie": publie}));
+            let res = analyser(&d, &r, &c, &mut a, now());
+            assert_eq!(res.pertinent, gardee, "{publie}");
+            assert_eq!(res.exclu.is_empty(), gardee, "{publie}");
+            if !gardee {
+                assert_eq!(res.exclu, TROP_ANCIENNE);
+            }
+        }
+        // À l'enregistrement : refusée si trouvée par l'extension, gardée si ajoutée à la main.
+        let b = Base::en_memoire()?;
+        let mut d = m(json!({"url": "https://x.com/a/status/1", "mode": "scan",
+            "titre": "Mariage", "texte": demande, "publie": "2026-01-02 10:00"}));
+        let res = ajouter(&d, &b, &r, &mut a, now())?;
+        assert_eq!(res.exclu.as_deref(), Some(TROP_ANCIENNE));
+        d.remove("mode");
+        assert_eq!(ajouter(&d, &b, &r, &mut a, now())?.nouveau, Some(true));
         Ok(())
     }
 

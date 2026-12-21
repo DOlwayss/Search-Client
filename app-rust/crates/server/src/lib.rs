@@ -375,6 +375,7 @@ async fn mcp_post(State(ctx): State<Ctx>, headers: HeaderMap, body: Body) -> Res
         )
             .into_response();
     }
+    ctx.etat.noter_mcp();
     let corps = match to_bytes(body, LIMITE_CORPS).await {
         Ok(c) => c,
         Err(_) => return StatusCode::PAYLOAD_TOO_LARGE.into_response(),

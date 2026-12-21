@@ -22,6 +22,9 @@ use std::sync::Arc;
 
 pub const TITRE: &str = "Search Clients";
 
+/// Argument du lancement par le pont MCP : Search démarre sans se montrer.
+pub const ARRIERE_PLAN: &str = "--arriere-plan";
+
 fn main() {
     let _journal = journaux::initialiser();
 
@@ -31,10 +34,16 @@ fn main() {
         return;
     }
 
+    // Lancé par le pont MCP (Claude) : sans fenêtre ni icône (voir `coquille.rs`).
+    let arriere_plan = std::env::args().any(|a| a == ARRIERE_PLAN);
+
     let Some(instance) = systeme::Instance::prendre() else {
-        // Une instance tourne déjà : on lui demande d'afficher sa fenêtre, puis on s'arrête.
-        tracing::info!("instance déjà lancée : demande d'affichage");
-        afficher_instance_existante();
+        // Une instance tourne déjà : on lui demande d'afficher sa fenêtre, puis on s'arrête
+        // (sauf pour Claude, qui n'a besoin que de son serveur, déjà là).
+        if !arriere_plan {
+            tracing::info!("instance déjà lancée : demande d'affichage");
+            afficher_instance_existante();
+        }
         return;
     };
 
@@ -78,7 +87,7 @@ fn main() {
             gpui_kit::init(cx);
             gpui_kit::component::set_locale("fr");
             theme::appliquer(cx);
-            coquille::ouvrir(donnees, rt, cx);
+            coquille::ouvrir(donnees, rt, arriere_plan, cx);
         });
     drop(instance);
 }

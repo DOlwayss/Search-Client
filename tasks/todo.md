@@ -272,3 +272,14 @@ Décisions utilisateur : OpenStreetMap ; lecture du site du commerce pour les co
 - [x] Extension / analyse : exclusion `hors_demande` (lexique) — prestataire qui cherche des clients (« Ya pas des clients qui ont besoin de montage ?? ») et autre métier sans mot de fabrication vidéo (« gestionnaire pour ma chaîne YouTube »). Analyse au défilement + enregistrement scan ; un lien ajouté à la main n'est pas concerné. Les 2 annonces déjà en base restent (✕ pour les ignorer).
 - [x] Vérifié au pilote : parcours complet, mode nouveautés, relance sans didacticiel. fmt / clippy / tests OK.
 - [x] **Publié en 5.1.4** (2026-12-19) : Release v5.1.4 (Latest), `latest.json` = 5.1.4. À valider chez l'utilisateur : mise à jour, didacticiel ciblé affiché une fois.
+
+### 5.1.5 — mises à jour proposées, zone de notification, filtres, fluidité (2026-12-21, demande utilisateur — pas encore publié)
+- [x] Nouvelle version : fenêtre « Mettre à jour maintenant / Plus tard » au démarrage (8 s, puis toutes les 6 h), une fois par session, après le didacticiel ; « Plus tard » → pastille bleue sur « Mises à jour ». Vérifié au pilote avec un manifeste local 5.1.6 (jamais publié).
+- [x] Offres et publications de plus de 80 jours écartées (analyse + enregistrement d'un scan ; un lien ajouté à la main est gardé ; sans date lue, gardée). Extension : « il y a N mois / ans » lu. Test `publication_de_plus_de_80_jours_ecartee`.
+- [x] Prestataires : listes « tags : recherche monteur… », nom de compte « … | Monteur vidéo » / « @…monteur », « Nouveau montage pour… », « Merci pour la confiance », « commissions ouvertes »… Test sur 15 publications réelles ; balayage de la copie de la base : 41 écartées, toutes déjà « Ignoré », aucune « À contacter » ni offre d'emploi.
+- [x] Voile blanc : la publication exclue n'est plus estompée (opacité 35 %, parfois sur toute l'offre ouverte), contour rouge pointillé à la place. Extension 3.9 (Search signale l'ancienne 3.8 comme périmée).
+- [x] Démarrage de Windows : Search n'a aucune entrée de démarrage ; c'est Claude Desktop qui le lançait par le pont MCP. Le pont lance `--arriere-plan` : ni fenêtre ni icône, arrêt après 180 s sans requête. Vérifié : invisible, serveur joignable, ouvert par l'utilisateur → affiché, une seule instance ; arrêt seul à 180 s (journal).
+- [x] Croix = zone de notification, toujours ; « Quitter » de l'icône arrête. Vérifié (WM_CLOSE → cachée, processus vivant ; 2ᵉ lancement → réaffichée).
+- [x] Fluidité : écran principal en cache, fond animé dessiné seul par la coquille, rien redessiné fenêtre cachée/réduite, état de l'extension lu sans copier le journal.
+- [x] Didacticiel : 2 étapes « 5.1.5 » ciblées (icône Mises à jour, croix de la fenêtre). Vérifié au pilote.
+- [ ] À valider par l'utilisateur : extension 3.9 rechargée (plus de voile), mise à jour 5.1.4 → 5.1.5, Claude Desktop au démarrage de Windows (Search invisible).

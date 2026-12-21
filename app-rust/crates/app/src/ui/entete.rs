@@ -201,7 +201,7 @@ impl Racine {
 
     /// Texte complet, texte court et état de l'extension (`majExt`, 5 états).
     pub(super) fn pastille(&self) -> (String, String, EtatExt) {
-        let x = self.etat.activite().ext;
+        let x = self.etat.extension();
         let now = Instant::now();
         let recent =
             |t: Option<Instant>| t.is_some_and(|t| now.saturating_duration_since(t) < RECENT);
@@ -456,7 +456,8 @@ impl Racine {
                     "icons/s-download.svg",
                     "Mises à jour",
                     false,
-                    None,
+                    // Pastille bleue : une nouvelle version attend d'être installée.
+                    self.maj_dispo.as_ref().map(|_| theme::BLEU),
                     ouverte,
                 )
                 .child(self.repere("nav-mise-a-jour"))

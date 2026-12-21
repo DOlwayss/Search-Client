@@ -30,6 +30,8 @@ pub struct MiseAJourVue {
     recu: Arc<AtomicU64>,
     total: Arc<AtomicU64>,
     _tache: Option<Task<()>>,
+    /// Ouverte d'elle-même parce qu'une nouvelle version vient d'être trouvée.
+    invitation: bool,
 }
 
 impl MiseAJourVue {
@@ -41,9 +43,23 @@ impl MiseAJourVue {
             recu: Arc::new(AtomicU64::new(0)),
             total: Arc::new(AtomicU64::new(0)),
             _tache: None,
+            invitation: false,
         };
         v.verifier(cx);
         v
+    }
+
+    /// Ouverte au démarrage (ajout 2026-12-21, demande utilisateur) : une nouvelle version est
+    /// déjà trouvée, l'utilisateur choisit « maintenant » ou « plus tard ».
+    pub fn proposer(racine: WeakEntity<Racine>, u: Arc<Update>, _: &mut Context<Self>) -> Self {
+        Self {
+            racine,
+            etape: Etape::Disponible(u),
+            recu: Arc::new(AtomicU64::new(0)),
+            total: Arc::new(AtomicU64::new(0)),
+            _tache: None,
+            invitation: true,
+        }
     }
 
     fn verifier(&mut self, cx: &mut Context<Self>) {
@@ -55,6 +71,14 @@ impl MiseAJourVue {
                 .spawn(async { maj::verifier() })
                 .await;
             let _ = this.update(cx, |t, cx| {
+                // La pastille bleue de la barre de gauche suit ce que la recherche trouve.
+                if let Ok(trouvee) = &r {
+                    let dispo = trouvee.clone().map(Arc::new);
+                    let _ = t.racine.update(cx, |r, cx| {
+                        r.maj_dispo = dispo;
+                        cx.notify();
+                    });
+                }
                 t.etape = match r {
                     Ok(Some(u)) => Etape::Disponible(Arc::new(u)),
                     Ok(None) => Etape::AJour,
@@ -170,7 +194,11 @@ fn mo(octets: u64) -> String {
 impl Render for MiseAJourVue {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut corps = div()
-            .child(commun::titre("Mises à jour"))
+            .child(commun::titre(if self.invitation {
+                "Une nouvelle version est disponible"
+            } else {
+                "Mises à jour"
+            }))
             .child(commun::ext(format!(
                 "Version installée : Search Clients {}. Les nouvelles versions sont publiées sur GitHub ; chacune est signée et sa signature est vérifiée avant l'installation.",
                 maj::version_actuelle()
@@ -230,10 +258,14 @@ impl Render for MiseAJourVue {
                 let u = u.clone();
                 actions = actions
                     .child(
-                        bouton("m-installer", "Installer et redémarrer", Genre::Principal)
+                        bouton("m-installer", "Mettre à jour maintenant", Genre::Principal)
                             .on_click(cx.listener(move |t, _, _, cx| t.installer(u.clone(), cx))),
                     )
-                    .child(commun::ext("Search se ferme, s'installe en quelques secondes puis se rouvre. Tes données sont conservées."));
+                    .child(
+                        bouton("m-plus-tard", "Plus tard", Genre::Sobre)
+                            .on_click(cx.listener(|t, _, w, cx| t.fermer(w, cx))),
+                    );
+                corps = corps.child(commun::ext("Maintenant : Search se ferme, s'installe en quelques secondes puis se rouvre ; tes données sont conservées. Plus tard : une pastille bleue reste sur « Mises à jour » dans la barre de gauche.").mt(px(12.)));
             }
             Etape::Telechargement(u) => {
                 let (r, t) = (
@@ -285,7 +317,11 @@ impl Render for MiseAJourVue {
                 );
             }
         }
-        let occupe = matches!(self.etape, Etape::Telechargement(_) | Etape::Installation);
+        // « Plus tard » tient lieu de « Fermer » quand une version est proposée.
+        let occupe = matches!(
+            self.etape,
+            Etape::Disponible(_) | Etape::Telechargement(_) | Etape::Installation
+        );
         if !occupe {
             actions = actions.child(
                 bouton("m-fermer", "Fermer", Genre::Sobre)
